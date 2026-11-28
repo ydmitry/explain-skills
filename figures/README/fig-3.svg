@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="fig-3" viewBox="0 0 640 252" role="img"
+     aria-label="A page that is all one form gives the eye no place to land, and a page with mixed forms has places to land." width="640" height="252">
+  <style data-tokens="1">
+:root {
+  --bg: #ffffff;
+  --surface: #f7f8fa;
+  --border: #e2e5ec;
+  --text: #161920;
+  --text-dim: #5f6675;
+  --muted: #5b6471;
+  --accent: #2f5fd0;
+  --accent-fg: #ffffff;
+  --ok: #3f7d5c;
+  --warn: #a9791b;
+  --error: #b4483c;
+  --info: #2f5fd0;
+  --font-body: "Space Grotesk", "Avenir Next", "Segoe UI", ui-sans-serif, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --ok-zone: color-mix(in srgb, var(--ok) 12%, var(--surface));
+  --ok-line: color-mix(in srgb, var(--ok) 42%, var(--surface));
+  --ok-ink: color-mix(in srgb, var(--ok) 38%, var(--text));
+  --error-zone: color-mix(in srgb, var(--error) 12%, var(--surface));
+  --error-line: color-mix(in srgb, var(--error) 42%, var(--surface));
+  --error-ink: color-mix(in srgb, var(--error) 38%, var(--text));
+  --warn-zone: color-mix(in srgb, var(--warn) 12%, var(--surface));
+  --warn-line: color-mix(in srgb, var(--warn) 42%, var(--surface));
+  --warn-ink: color-mix(in srgb, var(--warn) 38%, var(--text));
+  --muted-zone: color-mix(in srgb, var(--muted) 12%, var(--surface));
+  --muted-line: color-mix(in srgb, var(--muted) 42%, var(--surface));
+  --muted-ink: color-mix(in srgb, var(--muted) 38%, var(--text));
+  --info-zone: color-mix(in srgb, var(--info) 12%, var(--surface));
+  --info-line: color-mix(in srgb, var(--info) 42%, var(--surface));
+  --info-ink: color-mix(in srgb, var(--info) 38%, var(--text));
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1116;
+    --surface: #161920;
+    --border: #2a2f3a;
+    --text: #f7f8fa;
+    --text-dim: #9aa2b1;
+    --muted: #8b949e;
+    --accent: #5b8def;
+    --accent-fg: #0e1116;
+    --ok: #5b9d78;
+    --warn: #c99a3a;
+    --error: #d0685b;
+    --info: #5b8def;
+  }
+}
+:root { background: var(--surface); font-family: var(--font-body); }
+text { fill: var(--text); }
+</style>
+  <!-- W=640; left page 32..208 (inner 48..192), divider x=256, right page 304..480 (inner 320..464);
+       pages y 52..232; rings at x=500 beside the heading, the table and the list -->
+  <defs>
+    <style>
+      #fig-3 .lbl   { font-size: 13px; }
+      #fig-3 .note  { font-size: 13px; fill: var(--info-ink); }
+      #fig-3 .num   { font-family: var(--font-mono); font-size: 12px; font-weight: 700; fill: var(--muted); }
+      #fig-3 .page  { fill: var(--bg); stroke: var(--border); }
+      #fig-3 .ink   { fill: var(--muted-line); }
+      #fig-3 .dot   { fill: var(--muted); }
+      #fig-3 .head  { fill: var(--text); }
+      #fig-3 .rule  { stroke: var(--muted); stroke-width: 1.2; fill: none; }
+      #fig-3 .ring  { fill: var(--info-zone); stroke: var(--info); stroke-width: 2; }
+      #fig-3 .lead  { stroke: var(--info-line); stroke-width: 1.2; }
+      #fig-3 .no    { fill: none; stroke: var(--error); stroke-width: 2.2; stroke-linecap: round; }
+      #fig-3 .yes   { fill: none; stroke: var(--ok); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+
+  <line x1="256" y1="20" x2="256" y2="236" style="stroke:var(--muted-line)" stroke-dasharray="4 4"/>
+
+  <!-- all one form: eleven rows alike -->
+  <path class="no" d="M34 27 l8 8 m0 -8 l-8 8"/>
+  <text class="lbl" x="52" y="36">all one form</text>
+  <rect class="page" x="32" y="52" width="176" height="180" rx="8"/>
+  <g class="dot">
+    <circle cx="52" cy="72" r="3"/><circle cx="52" cy="86" r="3"/><circle cx="52" cy="100" r="3"/><circle cx="52" cy="114" r="3"/>
+    <circle cx="52" cy="128" r="3"/><circle cx="52" cy="142" r="3"/><circle cx="52" cy="156" r="3"/><circle cx="52" cy="170" r="3"/>
+    <circle cx="52" cy="184" r="3"/><circle cx="52" cy="198" r="3"/><circle cx="52" cy="212" r="3"/>
+  </g>
+  <g class="ink">
+    <rect x="64" y="69" width="124" height="6" rx="3"/><rect x="64" y="83" width="104" height="6" rx="3"/>
+    <rect x="64" y="97" width="128" height="6" rx="3"/><rect x="64" y="111" width="112" height="6" rx="3"/>
+    <rect x="64" y="125" width="124" height="6" rx="3"/><rect x="64" y="139" width="96" height="6" rx="3"/>
+    <rect x="64" y="153" width="128" height="6" rx="3"/><rect x="64" y="167" width="108" height="6" rx="3"/>
+    <rect x="64" y="181" width="120" height="6" rx="3"/><rect x="64" y="195" width="128" height="6" rx="3"/>
+    <rect x="64" y="209" width="100" height="6" rx="3"/>
+  </g>
+
+  <!-- mixed forms: a heading, a paragraph, a table, a numbered list -->
+  <path class="yes" d="M306 31 l4 5 7 -9"/>
+  <text class="lbl" x="326" y="36">mixed forms</text>
+  <rect class="page" x="304" y="52" width="176" height="180" rx="8"/>
+  <rect class="head" x="320" y="67" width="92" height="10" rx="2"/>
+  <g class="ink">
+    <rect x="320" y="89" width="144" height="6" rx="3"/><rect x="320" y="101" width="144" height="6" rx="3"/>
+    <rect x="320" y="113" width="92" height="6" rx="3"/>
+  </g>
+  <rect x="320" y="131" width="144" height="13" fill-opacity="0.22" style="fill:var(--muted)"/>
+  <path class="rule" d="M320 131 H464 V170 H320 Z M320 144 H464 M320 157 H464 M368 131 V170 M416 131 V170"/>
+  <text class="num" x="320" y="191">1<tspan x="320" dy="14">2</tspan><tspan x="320" dy="14">3</tspan></text>
+  <g class="ink">
+    <rect x="336" y="184" width="120" height="6" rx="3"/><rect x="336" y="198" width="96" height="6" rx="3"/>
+    <rect x="336" y="212" width="128" height="6" rx="3"/>
+  </g>
+
+  <!-- where the eye lands -->
+  <path class="lead" d="M500 72 V201"/>
+  <circle class="ring" cx="500" cy="72" r="7"/>
+  <circle class="ring" cx="500" cy="150.500" r="7"/>
+  <circle class="ring" cx="500" cy="201" r="7"/>
+  <text class="note" x="518" y="150.500" dy=".35em">places to land</text>
+</svg>

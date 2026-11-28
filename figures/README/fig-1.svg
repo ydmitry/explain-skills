@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="fig-1" viewBox="0 0 640 218" role="img"
+     aria-label="One section that holds two ideas becomes two sections, with one idea each and a heading of its own." width="640" height="218">
+  <style data-tokens="1">
+:root {
+  --bg: #ffffff;
+  --surface: #f7f8fa;
+  --border: #e2e5ec;
+  --text: #161920;
+  --text-dim: #5f6675;
+  --muted: #5b6471;
+  --accent: #2f5fd0;
+  --accent-fg: #ffffff;
+  --ok: #3f7d5c;
+  --warn: #a9791b;
+  --error: #b4483c;
+  --info: #2f5fd0;
+  --font-body: "Space Grotesk", "Avenir Next", "Segoe UI", ui-sans-serif, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --ok-zone: color-mix(in srgb, var(--ok) 12%, var(--surface));
+  --ok-line: color-mix(in srgb, var(--ok) 42%, var(--surface));
+  --ok-ink: color-mix(in srgb, var(--ok) 38%, var(--text));
+  --error-zone: color-mix(in srgb, var(--error) 12%, var(--surface));
+  --error-line: color-mix(in srgb, var(--error) 42%, var(--surface));
+  --error-ink: color-mix(in srgb, var(--error) 38%, var(--text));
+  --warn-zone: color-mix(in srgb, var(--warn) 12%, var(--surface));
+  --warn-line: color-mix(in srgb, var(--warn) 42%, var(--surface));
+  --warn-ink: color-mix(in srgb, var(--warn) 38%, var(--text));
+  --muted-zone: color-mix(in srgb, var(--muted) 12%, var(--surface));
+  --muted-line: color-mix(in srgb, var(--muted) 42%, var(--surface));
+  --muted-ink: color-mix(in srgb, var(--muted) 38%, var(--text));
+  --info-zone: color-mix(in srgb, var(--info) 12%, var(--surface));
+  --info-line: color-mix(in srgb, var(--info) 42%, var(--surface));
+  --info-ink: color-mix(in srgb, var(--info) 38%, var(--text));
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1116;
+    --surface: #161920;
+    --border: #2a2f3a;
+    --text: #f7f8fa;
+    --text-dim: #9aa2b1;
+    --muted: #8b949e;
+    --accent: #5b8def;
+    --accent-fg: #0e1116;
+    --ok: #5b9d78;
+    --warn: #c99a3a;
+    --error: #d0685b;
+    --info: #5b8def;
+  }
+}
+:root { background: var(--surface); font-family: var(--font-body); }
+text { fill: var(--text); }
+</style>
+  <!-- W=640 PAD=24; divider x=320; left card 72..248, right cards 392..568; cards y 52..194 -->
+  <defs>
+    <style>
+      #fig-1 .lbl   { font-size: 13px; }
+      #fig-1 .card  { fill: var(--bg); stroke: var(--border); }
+      #fig-1 .head  { fill: var(--text); }
+      #fig-1 .one   { fill: var(--info); }
+      #fig-1 .two   { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+      #fig-1 .no    { fill: none; stroke: var(--error); stroke-width: 2.2; stroke-linecap: round; }
+      #fig-1 .yes   { fill: none; stroke: var(--ok); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+
+  <!-- the Gap: a dashed divider, open where the movement crosses it -->
+  <line x1="320" y1="20" x2="320" y2="104" style="stroke:var(--muted-line)" stroke-dasharray="4 4"/>
+  <line x1="320" y1="142" x2="320" y2="198" style="stroke:var(--muted-line)" stroke-dasharray="4 4"/>
+  <line x1="300" y1="123" x2="334" y2="123" style="stroke:var(--muted)" stroke-width="1.5"/>
+  <path d="M342 123 l-10 -5 v10 z" style="fill:var(--muted)"/>
+
+  <!-- before: one section, two ideas -->
+  <path class="no" d="M70 27 l8 8 m0 -8 l-8 8"/>
+  <text class="lbl" x="88" y="36">one section, two ideas</text>
+  <rect class="card" x="72" y="52" width="176" height="142" rx="8"/>
+  <rect class="head" x="88" y="68" width="84" height="10" rx="2"/>
+  <rect class="one" x="88" y="92" width="144" height="6" rx="3"/>
+  <rect class="one" x="88" y="106" width="144" height="6" rx="3"/>
+  <rect class="one" x="88" y="120" width="96" height="6" rx="3"/>
+  <rect class="two" x="88.75" y="144.75" width="142.5" height="5.5" rx="2.75"/>
+  <rect class="two" x="88.75" y="158.75" width="142.5" height="5.5" rx="2.75"/>
+  <rect class="two" x="88.75" y="172.75" width="110.5" height="5.5" rx="2.75"/>
+
+  <!-- after: two sections, one idea each -->
+  <path class="yes" d="M372 31 l4 5 7 -9"/>
+  <text class="lbl" x="392" y="36">two sections, one idea each</text>
+  <rect class="card" x="392" y="52" width="176" height="64" rx="8"/>
+  <rect class="head" x="408" y="66" width="84" height="10" rx="2"/>
+  <rect class="one" x="408" y="86" width="144" height="6" rx="3"/>
+  <rect class="one" x="408" y="98" width="96" height="6" rx="3"/>
+  <rect class="card" x="392" y="130" width="176" height="64" rx="8"/>
+  <rect class="head" x="408" y="144" width="64" height="10" rx="2"/>
+  <rect class="two" x="408.75" y="164.75" width="142.5" height="5.5" rx="2.75"/>
+  <rect class="two" x="408.75" y="176.75" width="110.5" height="5.5" rx="2.75"/>
+</svg>
