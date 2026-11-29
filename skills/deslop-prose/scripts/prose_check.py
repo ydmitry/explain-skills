@@ -19,6 +19,7 @@ import tempfile
 from pathlib import Path
 
 NUM = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*")
+LINK = re.compile(r"\[([^\]]*)\]\(\s*<?([^\s)>]+)")  # [words](address): the words and the address
 START = r"(?:^|(?<=[.!?:] ))"  # the start of a line or of a sentence
 
 TELLS = [
@@ -165,12 +166,19 @@ def shape(text: str) -> dict:
     if block:
         code.append("\n".join(block))
     prose = "\n".join(line for _, line, kind in lines if kind not in ("code", "blank"))
+    # the number that starts an item of a numbered list is its place in the list, not a fact of the text
+    said = "\n".join(re.sub(r"^\s*\d+[.)]", " ", line) if kind == "item" else line
+                     for _, line, kind in lines if kind not in ("code", "blank"))
+    led_to = {}
+    for words, to in LINK.findall(prose):
+        led_to.setdefault(" ".join(words.split()), set()).add(to)
     return {
         "sections": sections,
         "code": code,
-        "numbers": {number(m.group(0)) for m in NUM.finditer(plain(prose))},
+        "numbers": {number(m.group(0)) for m in NUM.finditer(plain(said))},
         "names": set(re.findall(r"`([^`\n]+)`", prose)),
-        "links": set(re.findall(r"https?://[^\s)>\]]+", prose)),
+        "links": set(re.findall(r"https?://[^\s)>\]]+", prose)) | {to for _, to in LINK.findall(prose)},
+        "led_to": led_to,
         "words": len(re.sub(r"[#*|`>-]", " ", prose).split()),
     }
 
@@ -249,6 +257,11 @@ def compare(before: str, after: str, gone=()):
                 errors.append(f"{label} lost: {v} (put it back, or pass --gone \"{v}\" when its whole sentence had to go)")
         for v in sorted(new[key] - old[key]):
             errors.append(f"{label} added: {v} (this pass adds no fact)")
+    for words, was in sorted(old["led_to"].items()):
+        for to in sorted(new["led_to"].get(words, set()) - was):
+            if to in old["links"]:
+                errors.append(f"link moved: [{words}] now leads to {to}, before to {' and '.join(sorted(was))}"
+                              " (put its address back)")
     notes.append(f"words: {old['words']} before, {new['words']} after")
     if new["words"] > old["words"]:
         notes.append("the text grew; a pass that removes should not add")
