@@ -10,6 +10,8 @@ Each skill owns one thing and leaves the rest alone, so they can run one after a
 
 Two commands own no part of the text. `explain-well` runs the seven in this order: `keep-sources`, `skimmable-writing`, `deslop-prose`, `check-sources`, `cold-read`, `draw-figures`, `render-page`. `show-well` is the same command with the figures and the page always made.
 
+Three more are for slides: `slide-writing` and `render-presentation` make slides and a presentation from a text that is already checked, and the command `present-well` runs `explain-well` and then those two.
+
 ## Install
 
 ```
@@ -23,9 +25,9 @@ claude plugin marketplace add ydmitry/explain-skills
 claude plugin install explain@explain-skills
 ```
 
-The skills are then `/explain:skimmable-writing`, `/explain:deslop-prose`, `/explain:keep-sources`, `/explain:check-sources`, `/explain:cold-read`, `/explain:draw-figures` and `/explain:render-page`. Claude also picks one up by itself when a request fits its description. `/explain:explain-well` runs them all in order, and only you can call it. `/explain:show-well` does the same and always ends with the page.
+The skills are then `/explain:skimmable-writing`, `/explain:deslop-prose`, `/explain:keep-sources`, `/explain:check-sources`, `/explain:cold-read`, `/explain:draw-figures` and `/explain:render-page`. Claude also picks one up by itself when a request fits its description. `/explain:explain-well` runs them all in order, and only you can call it. `/explain:show-well` does the same and always ends with the page. `/explain:slide-writing` and `/explain:render-presentation` are for slides, and `/explain:present-well` runs the whole chain to a presentation.
 
-To use one without the plugin, copy its folder from `skills/` into `~/.claude/skills/`. **The scripts need Python 3 and nothing else.** Two of them, in `draw-figures` and `render-page`, also measure in a headless browser when the `playwright` package is installed, and say so when it is not.
+To use one without the plugin, copy its folder from `skills/` into `~/.claude/skills/`. **The scripts need Python 3 and nothing else.** Three of them, in `draw-figures`, `render-page` and `render-presentation`, also measure in a headless browser when the `playwright` package is installed, and say so when it is not.
 
 ## skimmable-writing
 
@@ -136,6 +138,22 @@ Its subject is the one thing you point at: "show me that" means the last message
 
 It is not measured.
 
+## slide-writing
+
+**Slides made from a text that is already checked: one claim a slide, and no word or number the text lacks.** A slide has a title that states its claim, a body of a few lines or one figure, and a takeaway that works for a reader who sees only that slide.
+
+The slides are one Markdown file, with a `## ` heading for each slide. `slide_check.py` lists a slide with no takeaway, with too many words, or with a word or number the text does not hold. The skill also marks the few key slides, about four, that tell the story alone.
+
+## render-presentation
+
+**One HTML presentation from the file of slides, and pictures of the slides you name.** The page is one file that asks the network for nothing; a slide fills the screen, whatever its proportion.
+
+`--png key` saves the key slides as PNG pictures, 1366 by 1000 at twice the size, for a chat such as Slack, which shows a picture and no page. `--png 2,5,7` saves the slides with those numbers. `presentation_check.py` measures that every slide fits its screen. It reads Markdown with `render-page`'s script, so the two are installed side by side.
+
+## present-well
+
+**`explain-well`, then slides from its text.** The text is written, checked and read first, because a slide adds no fact of its own. Then `slide-writing`, `draw-figures` and `render-presentation` run, and it ends with the presentation and the pictures of the key slides. You call it as `/explain:present-well`.
+
 ## What was measured
 
 **Three checks ran on the skills as they are, on 2026-11-25. `keep-sources` and the main claim are not measured.** The texts are write-ups of four synthetic working sessions of about 3,300 words each. Claude Haiku wrote them, and a second model read them with no other context.
@@ -227,6 +245,7 @@ The limits: one model as reader and judge, 12 write-ups of four synthetic sessio
 | A count of statements with no source is stable | No: two readings of one text differed as much as planted sentences moved it. This is why "no source" does not block. | an earlier prompt |
 | `keep-sources` | Not measured here. | |
 | `draw-figures`, `render-page` | Not measured. Their scripts have tests, and each was tried once by its author on one text. | |
+| `slide-writing`, `render-presentation`, `present-well` | Not compared with no skill. On eight tasks a small model finished 14 of 16 runs with every check clean; the failing task passed 3 of 3 after one line was added. Nothing shows that the slides help an audience. | Haiku, 2026-11-29 |
 
 A model reader cannot judge whether a text is pleasant to read. Treat the form rules as one person's taste, written down.
 

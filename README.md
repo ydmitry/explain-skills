@@ -66,6 +66,8 @@ Figure: A claim alone asks the reader to take the writer's word, and a claim wit
 
 Two commands run them in order: `/explain:explain-well`, and `/explain:show-well`, which always ends with the figures and a page. You call either with what to write up or show, for example `/explain:show-well what we found about the retries`.
 
+**Three more turn a checked text into slides.** `slide-writing` makes the slides, one claim each, with every word and number taken from the text. `render-presentation` makes one HTML presentation from them and saves the key slides as pictures for a chat such as Slack. The command `/explain:present-well` runs the whole chain.
+
 ## Install
 
 ```
