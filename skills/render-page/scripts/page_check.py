@@ -7,7 +7,8 @@ One line per problem, then `words=N`, `measured=yes|no` and, last, `problems=N`.
                   the text or a figure changed after it was rendered. Render again; never edit the page.
   words-differ    the words a reader sees on the page are not the words of the text, in order. The bar
                   (the list of sections and the two switches) is not counted. This is read from the page
-                  and from the Markdown separately, so it also catches a fault of the renderer.
+                  and from the Markdown separately, so it also catches a fault of the renderer. A `#` that
+                  ends a word (C#) and each parenthesis count as words; other symbols do not.
   network         the page would ask the network for a file.
   figures         the page does not hold one figure for each mark.
   overflow        (measured) at a width of 320, 360 or 768 the page is wider than the screen.
@@ -26,10 +27,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 
-WORD = re.compile(r"[^\W_]+")
+WORD = re.compile(r"[^\W_]+(?:\\?#)*|[()]")    # a word with a `#` that ends it (C#), and each parenthesis
 WIDTHS = (320, 360, 768)
 PHONE = 390         # the screen a figure is tried on: one that does not show whole there is a warning
 MIN_FONT = 9.5
+
+
+def words(s: str) -> list:
+    """The words of s; `C\\#` in the text and `C#` on the page are the same word."""
+    return [w.replace("\\", "") for w in WORD.findall(s)]
 
 
 class Seen(HTMLParser):
@@ -69,7 +75,7 @@ class Seen(HTMLParser):
 
     def handle_data(self, data):
         if not self.hidden:
-            self.words += WORD.findall(data)
+            self.words += words(data)
 
 
 def text_words(text: str, title=None) -> list:
@@ -77,13 +83,13 @@ def text_words(text: str, title=None) -> list:
     lines, _ = render.strip_front(text)
     out, fenced, marks = [], False, 0
     if title:
-        out += WORD.findall(title)
+        out += words(title)
     for i, line in enumerate(lines):
         if re.match(r"\s*(```|~~~)", line):
             fenced = not fenced
             continue
         if fenced:
-            out += WORD.findall(line)
+            out += words(line)
             continue
         if re.match(r"\s*!\[.*\]\([^)]*\)\s*$", line):          # a picture: its words are not on the page
             continue
@@ -96,9 +102,9 @@ def text_words(text: str, title=None) -> list:
         line = re.sub(r"^(?:>\s?)+", "", line)
         line = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", line)
         line = re.sub(r"^#{1,6}\s+", "", line)
-        line = re.sub(r"!?\[((?:[^\[\]]|\[[^\]]*\])*)\]\(\s*<?[^\s)>]+>?(?:\s+\"[^\"]*\")?\s*\)", r"\1", line)
+        line = re.sub(r"!?\[((?:[^\[\]]|\[[^\]]*\])*)\]\(\s*<?(?:[^\s()>]|\([^\s()>]*\))+>?(?:\s+\"[^\"]*\")?\s*\)", r"\1", line)
         line = re.sub(r"<mailto:([^>\s]+)>", r"\1", line)
-        out += WORD.findall(line)
+        out += words(line)
     return out
 
 
