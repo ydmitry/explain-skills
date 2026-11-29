@@ -17,6 +17,7 @@ drawn as fig-N.svg in the figures folder: figures/<name of the text>/ beside the
 """
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -41,8 +42,10 @@ TOKENS = re.compile(r"\s*<style data-tokens[^>]*>.*?</style>", re.S)
 TOKEN = re.compile(r"\d+(?:[.,]\d+)*|[^\W\d_][^\W_]*")
 BANNED = ("script", "foreignObject", "linearGradient", "radialGradient", "animate", "animateTransform",
           "animateMotion", "set", "image")
-COLOUR_PROPS = ("fill", "stroke", "color", "stop-color", "flood-color")
+COLOUR_PROPS = ("fill", "stroke", "color", "stop-color", "flood-color", "background", "background-color")
 NO_COLOUR = {"none", "currentcolor", "transparent", "inherit", "initial", "unset", "context-fill", "context-stroke"}
+MIX_WORDS = {"in", "srgb", "srgb-linear", "display-p3", "a98-rgb", "prophoto-rgb", "rec2020", "lab", "oklab", "xyz", "xyz-d50",
+             "xyz-d65", "hsl", "hwb", "lch", "oklch", "shorter", "longer", "increasing", "decreasing", "hue", "important"}
 FIELDS = ("claim", "shape", "data", "constraints")
 TIERS = {"error": "PROBLEM", "warn": "WARN", "advisory": "NOTE"}
 
@@ -161,11 +164,12 @@ def local(tag) -> str:
 
 
 def typed_colour(value: str) -> bool:
-    """True when a fill or stroke names a colour itself and does not read a token."""
+    """True when a fill or stroke names a colour itself and does not read a token, also inside color-mix()."""
     v = re.sub(r"url\([^)]*\)", "", value).strip()
     if re.search(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(", v):
         return True
-    return bool(re.fullmatch(r"[a-zA-Z-]+", v)) and v.lower() not in NO_COLOUR
+    words = re.findall(r"(?<![\w-])[a-zA-Z][\w-]*(?![\w(-])", re.sub(r"var\(\s*--[\w-]+\s*\)", "", v))
+    return any(w.lower() not in NO_COLOUR | MIX_WORDS for w in words)
 
 
 def declarations(css: str) -> list:
@@ -195,9 +199,35 @@ def view_box(root):
 VALUE_SHAPES = ("n-of-m fill", "filled track", "threshold meter", "pie")   # shapes whose geometry is a number
 
 
+def outline(el, tag):
+    """The length of a circle's or an ellipse's outline from its radii, or None."""
+    r, rx, ry = (number(el.get(k)) for k in ("r", "rx", "ry"))
+    if tag == "circle" and r and r > 0:
+        return 2 * math.pi * r
+    if tag == "ellipse" and rx and ry and rx > 0 and ry > 0:
+        return math.pi * (3 * (rx + ry) - math.sqrt((3 * rx + ry) * (rx + 3 * ry)))
+    return None
+
+
+def dash_spans(dash, offset, total):
+    """The stretches [(start, end)] of an outline of length total that a dash pattern draws, or None."""
+    pattern = dash * (len(dash) % 2 + 1)
+    period = sum(d for d in pattern if d is not None)
+    if None in pattern or min(pattern) < 0 or period <= 0 or total / period > 10000:
+        return None
+    spans, pos = [], -(offset % period)
+    while pos < total:
+        for i, seg in enumerate(pattern):
+            if i % 2 == 0 and min(pos + seg, total) > max(pos, 0):
+                spans.append((max(pos, 0), min(pos + seg, total)))
+            pos += seg
+    return spans
+
+
 def value_findings(root, allowed_n, shape) -> list:
     """Is each mark that carries its number as data-value drawn in proportion to it? (tier, type, detail)."""
-    out, bars, lines, shares = [], {}, {}, {}
+    out, bars, lines, shares, rings = [], {}, {}, {}, {}
+    parents = {c: p for p in root.iter() for c in p}
     near = lambda got, want, scale: abs(got - want) <= max(1.5, 0.03 * scale)
     marked = [el for el in root.iter() if el.get("data-value") is not None]
     rects = [el for el in root.iter() if local(el.tag) == "rect" and el.get("data-value") is None]
@@ -220,9 +250,15 @@ def value_findings(root, allowed_n, shape) -> list:
                             f"draw {raw} cell(s) with data-on" + (f" of {el.get('data-of')}" if whole else "")))
         elif tag in ("circle", "ellipse", "path") and el.get("stroke-dasharray"):   # a ring filled to a share
             dash = [number(d) for d in re.split(r"[\s,]+", el.get("stroke-dasharray").strip())]
-            total = number(el.get("pathLength")) or (dash[1] if len(dash) > 1 else None)
-            if whole and dash[0] is not None and total and abs(dash[0] / total - v / whole) > 0.02:
-                out.append(("PROBLEM", "value-mismatch", f"{what} is filled to {dash[0] / total:.0%} and its numbers say {v / whole:.0%}"))
+            total = number(el.get("pathLength")) or outline(el, tag) or (dash[1] if len(dash) > 1 else None)
+            spans = dash_spans(dash, number(el.get("stroke-dashoffset")) or 0.0, total) if total and total > 0 else None
+            if whole and spans is not None:
+                filled = sum(b - a for a, b in spans) / total
+                if abs(filled - v / whole) > 0.02:
+                    out.append(("PROBLEM", "value-mismatch", f"{what} is filled to {filled:.0%} and its numbers say {v / whole:.0%}"))
+                # slices of one pie: one outline, so each starts where the ones before it end
+                key = (parents.get(el), tag, el.get("transform"), el.get("d")) + tuple(el.get(k) for k in ("cx", "cy", "r", "rx", "ry"))
+                rings.setdefault(key, []).append((spans, total, what))
         elif tag == "rect" and whole:                              # a share against its track
             x, y, w, h = box(el)
             flat = [t for t in rects if abs(box(t)[1] - y) <= 0.5 and abs(box(t)[3] - h) <= 0.5 and abs(box(t)[0] - x) <= 0.5 and box(t)[2] > w]
@@ -257,7 +293,7 @@ def value_findings(root, allowed_n, shape) -> list:
             continue
         flat = all(abs(b[3] - group[0][1][3]) <= 0.5 for _, b, _ in group)
         tall = all(abs(b[2] - group[0][1][2]) <= 0.5 for _, b, _ in group)
-        if len(group) > 1 and flat == tall:
+        if len(group) > 1 and not flat and not tall:
             out.append(("WARN", "value-scale-unclear", "the marks with data-value share neither a height nor a width, so their lengths "
                         "cannot be compared: give bars on one scale one thickness, or a data-scale name of its own to each scale"))
             continue
@@ -281,6 +317,16 @@ def value_findings(root, allowed_n, shape) -> list:
                 got = max(b[1] + b[3] for _, b, _ in group) - y1
             if not near(got, per * v, longest):
                 out.append(("PROBLEM", "value-mismatch", f"{what} stands {got:g} from where the bars start; on their scale {v:g} is {per * v:g}"))
+    for slices in rings.values():
+        if len(slices) < 2:
+            continue
+        laid, end, told = sorted((a, b, total, what) for spans, total, what in slices for a, b in spans), None, set()
+        for a, b, total, what in laid:
+            if end is not None and a < end - 0.02 * total and what not in told:
+                told.add(what)
+                out.append(("PROBLEM", "value-mismatch", f"{what} lies on another slice of the same circle: start it where the slices "
+                            "before it end, with stroke-dashoffset at minus what they took"))
+            end = b if end is None else max(end, b)
     if not marked and shape in VALUE_SHAPES:
         out.append(("WARN", "values-not-marked", f'the shape is "{shape}" and no mark carries its number: put data-value (and data-of '
                     "for a share) on each bar, ring or group of cells, so the check can compare the drawing with its numbers"))
@@ -373,9 +419,13 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
             decls += declarations(body)
             for ref in re.findall(r"url\(\s*[\"']?([^)\"']*)", body):
                 refs.append(ref[1:]) if ref.startswith("#") else problem("external-ref", f"url({ref[:60]})")
+    known = set(re.findall(r"(--[\w-]+)\s*:", token_css())) | {p for p, _ in decls if p.startswith("--")}
     for prop, value in decls:
-        if prop in COLOUR_PROPS and typed_colour(value):
+        if (prop in COLOUR_PROPS or prop.startswith("--")) and typed_colour(value):
             problem("raw-color", f"{prop}: {value[:40]}; read a token, for example var(--text)")
+        for name in re.findall(r"var\(\s*(--[\w-]+)", value) if prop in COLOUR_PROPS or prop.startswith("--") else ():
+            if name.lower() not in known:
+                problem("raw-color", f"{prop}: {value[:40]}; {name} is no token of tokens.css: read one, for example var(--text)")
         if prop == "font-family" and not re.fullmatch(r"var\(\s*--font-(?:body|mono)\s*\)|inherit", value.strip()):
             problem("typed-font", f"font-family: {value[:40]}; only var(--font-body) or var(--font-mono)")
         size = re.fullmatch(r"([\d.]+)\s*(?:px)?", value.strip()) if prop == "font-size" else None

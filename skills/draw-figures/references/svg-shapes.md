@@ -220,13 +220,19 @@ depth `d` is `120·d/180`. Those numbers are baked into the polygons below — t
 - *Argues:* process steps belong to distinct actors; the handoffs are the lane crossings.
 - *Honest when:* a sequence partitioned by responsible party, where crossing a lane is a real handoff.
 - *Lie:* lanes when everything happens in one lane (it's just a sequence), or lane assignments that are arbitrary rather than ownership.
-- *Build with:* horizontal lane `<rect>`s + step nodes + arrowheads (Semantic arrowheads, S5 in this file). Lanes that hold nine or more steps are split into the claims they hold or given as a nested list (S1, Gate 2).
+- *Build with:* horizontal lane `<rect>`s + step nodes + edges with their head on `marker-end` (Semantic arrowheads, S5 in this file) + the edge manifest (`svg-geometry.md` §9), so the check catches a reversed arrow. Lanes that hold nine or more steps are split into the claims they hold or given as a nested list (S1, Gate 2).
 - *Reads one way:* time runs left to right, so the first step is the leftmost block and no arrow needs a label to say when it happens. A step that is ruled out is a dashed line with a cross, in the lane where it would have run.
 
 ```xml
 <!-- two lanes, four steps; each step sits in the lane of the part that acts, further right when later -->
 <svg xmlns="http://www.w3.org/2000/svg" id="fig-1" viewBox="0 0 520 172" role="img"
      aria-label="Every build goes to staging; only a build that a person has approved goes on to production.">
+  <!-- edges: build.R → staging.L | staging.B → approved.L | approved.R → production.B -->
+  <defs>
+    <marker id="fig-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" style="fill:var(--muted)"/>
+    </marker>
+  </defs>
   <rect x="8" y="8" width="504" height="72" rx="6" style="fill:none; stroke:var(--muted-line)"/>
   <rect x="8" y="92" width="504" height="72" rx="6" style="fill:none; stroke:var(--muted-line)"/>
   <text x="20" y="48" font-size="13" font-weight="700">pipeline</text>
@@ -239,15 +245,11 @@ depth `d` is `120·d/180`. Those numbers are baked into the polygons below — t
   <text x="346" y="133" font-size="13" text-anchor="middle">approved</text>
   <rect x="416" y="26" width="88" height="36" rx="6" style="fill:var(--surface); stroke:var(--muted)"/>
   <text x="460" y="49" font-size="13" text-anchor="middle">production</text>
+  <!-- each edge ends 3 short of the port it enters; its head is the marker, so the check can follow it -->
   <g style="fill:none; stroke:var(--muted); stroke-width:1.5">
-    <path d="M180 44 H204"/>
-    <path d="M254 62 V128 H292"/>
-    <path d="M392 128 H460 V70"/>
-  </g>
-  <g style="fill:var(--muted)">
-    <path d="M204 39 L212 44 L204 49 Z"/>
-    <path d="M292 123 L300 128 L292 133 Z"/>
-    <path d="M455 70 L460 62 L465 70 Z"/>
+    <path d="M180 44 H209" marker-end="url(#fig-1-arrow)"/>
+    <path d="M254 62 V128 H297" marker-end="url(#fig-1-arrow)"/>
+    <path d="M392 128 H460 V65" marker-end="url(#fig-1-arrow)"/>
   </g>
 </svg>
 ```
@@ -361,7 +363,7 @@ Two routes. A small `<defs>` **marker vocabulary** — arrow / dot / diamond —
 <line x1="20" y1="20" x2="120" y2="20" style="stroke:var(--muted)" stroke-width="1.5" marker-end="url(#fig-1-arrow)"/>
 ```
 
-Or, for **maximum portability** (no `<marker>`, no font dependency, renders identically anywhere it's pasted), draw the head as an inline `<path>` at the line's end. **Open vs filled is itself semantic** — open = weak/optional link, filled = hard/required:
+Or, for **maximum portability** (no `<marker>`, no font dependency, renders identically anywhere it's pasted), draw the head as an inline `<path>` at the line's end. The check sees no edge in a head drawn this way and cannot catch it reversed, so keep it for a pointer that joins no two nodes; an edge between nodes takes `marker-end` and the edge manifest (`svg-geometry.md` §9). **Open vs filled is itself semantic** — open = weak/optional link, filled = hard/required:
 
 ```xml
 <!-- line ending at (120,20), pointing right -->
@@ -377,7 +379,7 @@ head on a grey or green edge reads as a third, unexplained encoding; the usual c
 `--info` marker reused across semantically different edges. The S6 accent rule's `--info` slot covers
 *standalone pointer glyphs*, never the markers of meaning-carrying edges.
 
-Marker `refX`/`orient`/`markerUnits` pitfalls (heads vanishing on thin lines, `marker-mid` not firing on `<line>`) are catalogued in the PATTERN→FIX catalog (**`references/svg-repair.md`**) — reach for the self-contained `<path>` head whenever portability matters more than reuse.
+Marker `refX`/`orient`/`markerUnits` pitfalls (heads vanishing on thin lines, `marker-mid` not firing on `<line>`) are catalogued in the PATTERN→FIX catalog (**`references/svg-repair.md`**) — reach for the self-contained `<path>` head on a pointer that joins no two nodes, whenever portability matters more than reuse.
 
 ---
 
