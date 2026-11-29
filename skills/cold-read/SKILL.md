@@ -51,6 +51,12 @@ The reader is a model, and a model cannot forget what it knows: told to be a new
 from outside. So where it gets stuck, a person will too; where it does not, a person still may. A read that blocks
 is a finding, and a read that passes proves little.
 
+## The fix
+
+**A fix adds or moves, and the document keeps every fact.** Add what a gap asks for: the point on the first screen, a
+gloss, a reason, the next step. A passage that stands in the point's way moves lower, whole. After the fix every
+number, name and date of the document is still in it: a `cut:` takes out only words that carry none.
+
 ## With a subagent tool
 
 0. Read last: make every other edit and check first. The read is of the text as it will be shown.
@@ -66,7 +72,7 @@ is a finding, and a read that passes proves little.
    lines, `first screen:` is dropped: the first reader's stands, since a reader who has the whole text cannot say
    what the first screen alone gave.
 3. Compare its `point:` with your sentence; apply What blocks. Fix every blocking gap, and a minor one when its fix is a
-   line, by adding (the point on the first screen, a gloss, a reason, the next step); cut only what a `cut:` names.
+   line, by adding (the point on the first screen, a gloss, a reason, the next step); cut only what a `cut:` names, as The fix says.
 4. After a blocking read and your fixes, one more read by a new subagent. Two reads at most; then show the document
    with four lines: what the reader got, what you changed, what is still open, and what the read cannot show (the
    reader was a model, so a person may still get stuck where it did not).
@@ -81,7 +87,7 @@ subagent, before showing it.
 
 You are the reader. Open the document before the brief, the diff, the code or any notes, and do The read; then read
 what the document is for and apply What blocks. You cannot unread a goal your input gave you: every word of `point:`
-comes from the document, and one you know only from your input goes in `guessed:`.
+comes from the document, and one you know only from your input goes in `guessed:`. Then fix as The fix says.
 
 ## Judging a run's result
 
