@@ -67,6 +67,12 @@ class Case(unittest.TestCase):
         self.file.write_text(after)
         return self.sh("check", self.file, *more)
 
+    def check_pair(self, before: str, after: str):
+        other = self.work / "before.md"
+        other.write_text(before)
+        self.file.write_text(after)
+        return self.sh("check", self.file, "--before", other)
+
 
 class Scan(Case):
     def test_known_tells_are_listed_with_their_line(self):
@@ -136,6 +142,40 @@ class Check(Case):
         self.assertIn("link lost: https://example.com/retries", out)
         code, out = self.check(AFTER.replace("retry --limit 5  # we delve into this later", "retry --limit 5"))
         self.assertIn("a code block changed", out)
+
+    def test_a_numbered_list_does_not_hide_a_lost_or_added_number(self):
+        steps = "\n1. Build the image.\n2. Push it.\n3. Roll it out.\n"
+        code, out = self.check_pair("# Deploy\n\nThe job runs on 3 hosts.\n" + steps,
+                                    "# Deploy\n\nThe job runs on every host, 2 at a time.\n" + steps)
+        self.assertEqual(code, 1, out)
+        self.assertIn("number lost: 3", out)
+        self.assertIn("number added: 2", out)
+
+    def test_renumbering_a_numbered_list_adds_no_number(self):
+        code, out = self.check_pair("# Steps\n\n1. Build the image.\n1. Push it.\n1. Roll it out.\n",
+                                    "# Steps\n\n1. Build the image.\n2. Push it.\n3. Roll it out.\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn("errors=0", out)
+
+    def test_a_dropped_relative_or_anchor_link_is_an_error(self):
+        code, out = self.check_pair("# Setup\n\nRead [the install guide](docs/install.md) first, then [the limits](#limits).\n",
+                                    "# Setup\n\nRead the install guide first, then the limits.\n")
+        self.assertEqual(code, 1, out)
+        self.assertIn("link lost: docs/install.md", out)
+        self.assertIn("link lost: #limits", out)
+
+    def test_swapped_link_addresses_are_an_error(self):
+        code, out = self.check_pair(
+            "# Setup\n\nThe [API docs](https://example.com/api) and the [status page](https://example.com/status) are public.\n",
+            "# Setup\n\nThe [API docs](https://example.com/status) and the [status page](https://example.com/api) are public.\n")
+        self.assertEqual(code, 1, out)
+        self.assertIn("[API docs]", out)
+        self.assertIn("[status page]", out)
+
+    def test_rewording_the_words_of_a_link_keeps_the_link(self):
+        code, out = self.check_pair("# Setup\n\nRead [the install guide](docs/install.md) before you start.\n",
+                                    "# Setup\n\nRead [the guide](docs/install.md) first.\n")
+        self.assertEqual(code, 0, out)
 
     def test_before_names_another_copy(self):
         other = self.work / "other.md"
