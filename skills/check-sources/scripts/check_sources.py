@@ -29,7 +29,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-MIN_WORDS = 3  # the fewest copied words that prove a passage was found
+MIN_WORDS = 1  # a copy holds a word at least; a table row or a line can have two
 MON = (r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?"
        r"|nov(?:ember)?|dec(?:ember)?)\.?(?![a-z])")
 ISO = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
@@ -123,9 +123,9 @@ def new_numbers(line: str, nums: set, days: set) -> list:
 
 
 def in_text(quote, idx: str) -> bool:
-    """Do the first six words of `quote` stand together in the words `idx`? Case, white space, punctuation and
-    Markdown marks are ignored. Fewer than three words prove nothing: not found."""
-    w = words(str(quote or ""))[:6]
+    """Do all the words of `quote` stand together in the words `idx`? Case, white space, punctuation and
+    Markdown marks are ignored. A copy with no word is not found."""
+    w = words(str(quote or ""))
     return len(w) >= MIN_WORDS and f" {' '.join(w)} " in idx
 
 
