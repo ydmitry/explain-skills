@@ -60,10 +60,43 @@ class Add(Case):
         self.assertEqual(code, 1)
         self.assertIn("30", out)
 
+    def test_a_quote_cut_out_of_a_longer_number_or_word_is_refused(self):
+        (self.work / "src.txt").write_text("MAX_RETRIES = 50\n15 failed, 212 passed\nThe test is unreliable on CI.\n"
+                                           "port 8080\nlatency 1.5 s\n")
+        for quote, says in [("MAX_RETRIES = 5", "A failed charge is retried 5 times."),
+                            ("5 failed, 212 passed", "5 tests failed and 212 passed."),
+                            ("reliable on CI.", "The test is reliable on CI."),
+                            ("port 80", "The service listens on port 80."),
+                            ("latency 1", "The latency is 1 s."),
+                            ("5 s", "It takes 5 s.")]:
+            with self.subTest(quote=quote):
+                code, out = self.add(quote, says, source="src.txt")
+                self.assertEqual(code, 1, out)
+                self.assertIn("copy it from the file", out)
+        self.assertFalse((self.folder / "ledger.jsonl").exists())
+
+    def test_a_quote_may_end_before_a_comma_or_a_full_stop(self):
+        (self.work / "src.txt").write_text("15 failed, 212 passed\nThe limit is 5. Then it stops.\nlatency 1.5 s\n")
+        for quote, says in [("15 failed", "15 tests failed."), ("The limit is 5", "The limit is 5."),
+                            ("latency 1.5", "The latency is 1.5 s.")]:
+            with self.subTest(quote=quote):
+                code, out = self.add(quote, says, source="src.txt")
+                self.assertEqual(code, 0, out)
+
     def test_calc_records_a_number_that_follows(self):
         code, out = self.add("TIMEOUT_S = 600", "The timeout is 10 minutes.", "--calc", "600 s is 10 minutes")
         self.assertEqual(code, 0, out)
         self.assertEqual(self.rows()[0]["calc"], "600 s is 10 minutes")
+
+    def test_calc_lets_through_only_the_numbers_it_holds(self):
+        code, out = self.add("TIMEOUT_S = 600", "The timeout is 10 minutes and a charge is retried 9 times.",
+                             "--calc", "600 s is 10 minutes")
+        self.assertEqual(code, 1, out)
+        self.assertIn("has 9", out)
+        code, out = self.add("MAX_RETRIES = 5", "A charge is retried 7 times.", "--calc", "it follows")
+        self.assertEqual(code, 1, out)
+        self.assertIn("has 7", out)
+        self.assertFalse((self.folder / "ledger.jsonl").exists())
 
     def test_thousands_separators_do_not_make_a_new_number(self):
         code, out = self.add("total rows: 14,214", "The table has 14214 rows.")
@@ -149,6 +182,22 @@ class ListDropCheck(Case):
         self.assertIn("errors=1", out)
         self.sh("drop", self.folder, "s01", "--why", "the limit was raised")
         self.assertEqual(self.sh("check", self.folder)[0], 0)
+
+    def test_check_names_a_quote_whose_number_grew(self):
+        (self.work / "config.py").write_text(CONFIG.replace("MAX_RETRIES = 5", "MAX_RETRIES = 50"))
+        code, out = self.sh("check", self.folder)
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR s01: the quote is no longer in", out)
+        self.assertIn("errors=1", out)
+
+    def test_check_refuses_a_number_that_neither_the_quote_nor_the_calc_holds(self):
+        rows = self.rows()
+        rows[1]["says"] = "The timeout is 10 minutes and a charge is retried 9 times."
+        rows[1]["calc"] = "600 s is 10 minutes"
+        (self.folder / "ledger.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        code, out = self.sh("check", self.folder)
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR s02: says has 9", out)
 
     def test_check_refuses_a_row_edited_by_hand(self):
         rows = self.rows()
