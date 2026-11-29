@@ -1,22 +1,14 @@
-# explain-skills
+# explain-skills, in full
 
-Seven Claude Code skills for a text that a person reads alone and has to trust.
+**This file is the reference for the seven skills:** what each one asks for and ships, every check that was run and what it showed, the credits and the tests. The short introduction, with the five principles and the table of the skills, is [README.md](README.md).
 
-Five work on the words: one writes the text so that it is easy to skim, one cleans its sentences, two keep it true to its sources, and one tests it on a reader with no context. Two show it: one draws a figure for a claim whose structure is the point, and one renders the text as a page.
+The seven are for a text that a person reads alone and has to trust. Five work on the words: one writes the text so that it is easy to skim, one cleans its sentences, two keep it true to its sources, and one tests it on a reader with no context.
 
-**Each skill owns one thing and leaves the rest alone,** so they can run one after another on the same text, and each also works without the others.
+Two show it: one draws a figure for a claim whose structure is the point, and one renders the text as a page.
 
-| When | Skill | What it does |
-|---|---|---|
-| While the work runs | `keep-sources` | saves each fact with the words that carry it and the place they stand |
-| Writing | `skimmable-writing` | the structure: small sections, the point first, one thing in bold |
-| After writing | `deslop-prose` | the sentences: removes what signals without saying; adds nothing |
-| Before showing | `check-sources` | a second reader reports what the sources contradict |
-| Before showing | `cold-read` | a reader with no context says the point and what stopped them |
-| After the readers | `draw-figures` | draws each figure the text marks, with labels taken from the text |
-| Last, for a page | `render-page` | turns the text into one HTML page that says what the text says |
+Each skill owns one thing and leaves the rest alone, so they can run one after another on the same text, and each also works without the others.
 
-An eighth, `explain-well`, owns no part of the text: it is a command that runs the seven in this order. A ninth, `show-well`, is the same command with the figures and the page always made.
+Two commands own no part of the text. `explain-well` runs the seven in this order: `keep-sources`, `skimmable-writing`, `deslop-prose`, `check-sources`, `cold-read`, `draw-figures`, `render-page`. `show-well` is the same command with the figures and the page always made.
 
 ## Install
 

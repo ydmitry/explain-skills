@@ -1,6 +1,6 @@
 # explain-skills
 
-**Claude Code skills for a text that a person reads alone and has to trust:** a report, findings, a README, a hand-over. They hold the text to five principles.
+**Claude Code skills for a text that a person reads alone and has to trust:** a report, findings, a README, a hand-over. They hold the text to five principles. There are seven skills and two commands that run them, and [one line installs them](#install).
 
 The principles are one reader's taste, written down. What was measured, and what was not, is in [README_FULL.md](README_FULL.md).
 
@@ -56,21 +56,23 @@ Figure: A claim alone asks the reader to take the writer's word, and a claim wit
 
 | When | Skill | What it does |
 |---|---|---|
-| While the work runs | `keep-sources` | saves each fact with the words that carry it and the place they stand |
+| While the work runs | `keep-sources` | saves each fact in a folder, with the words that carry it and where they stand |
 | Writing | `skimmable-writing` | the structure: small sections, the point first, one thing in bold |
-| After writing | `deslop-prose` | the sentences: removes what signals without saying; adds nothing |
-| Before showing | `check-sources` | a second reader reports what the sources contradict |
-| Before showing | `cold-read` | a reader with no context says the point and what stopped them |
-| After the readers | `draw-figures` | draws each figure the text marks, with labels taken from the text |
+| After writing | `deslop-prose` | the sentences: removes what signals without saying, such as stock words and staged openers; adds nothing |
+| Before showing | `check-sources` | a second reader, a fresh subagent, reports what the sources contradict |
+| Before showing | `cold-read` | a fresh subagent with no context says the point and what stopped it |
+| After the readers | `draw-figures` | draws each figure the text marks with a `Figure:` line, with labels taken from the text |
 | Last, for a page | `render-page` | turns the text into one HTML page that says what the text says |
 
-Two commands run them in order: `/explain:explain-well`, and `/explain:show-well`, which always ends with the figures and a page.
+Two commands run them in order: `/explain:explain-well`, and `/explain:show-well`, which always ends with the figures and a page. You call either with what to write up or show, for example `/explain:show-well what we found about the retries`.
 
 ## Install
 
 ```
 /plugin install explain --marketplace ydmitry/explain-skills
 ```
+
+The plugin's name is `explain`, so a skill is called as `/explain:cold-read`. Claude also picks one up by itself when a request fits its description.
 
 **The scripts need Python 3 and nothing else.** Installing from a shell, or one skill without the plugin, is described in [README_FULL.md](README_FULL.md#install).
 
