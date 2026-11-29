@@ -84,9 +84,13 @@ def main() -> int:
             problems.append(f"{name}: nothing in bold; mark the one thing that matters most here")
         if words > 40 and len(emphasis.split()) / words > MAX_BOLD:
             problems.append(f"{name}: {100 * len(emphasis.split()) // words}% of the section is bold beyond its labels; keep one key point")
-        run = []
+        run, fenced = [], False
         for line in body + [""]:
-            if re.match(r"\s*([-*]|\d+\.) ", line):
+            fence = line.lstrip().startswith("```")
+            if fence:
+                fenced = not fenced
+            code = fence or fenced  # a fence line or a line inside a code block is not prose
+            if not code and re.match(r"\s*([-*]|\d+\.) ", line):
                 run.append(line.strip())
                 continue
             if len(run) > MAX_BULLET_RUN:
@@ -96,7 +100,7 @@ def main() -> int:
                 for item in run:
                     skim.append("  " + first_sentence(item))
             run = []
-            if not line.strip() or line.startswith("|") or line.startswith(("```", ">")):
+            if code or not line.strip() or line.startswith(("|", ">")):
                 continue
             n = len(line.split())
             skim.append("  " + first_sentence(line))

@@ -84,6 +84,26 @@ class SkimCheck(unittest.TestCase):
         code, out = self.check("# Title\n\n## Sources\n\n" + fence + "\n## Limits\n")
         self.assertNotIn("NOTE", out)
 
+    def test_a_long_command_in_a_code_block_is_not_a_long_paragraph(self):
+        command = "python3 tool.py " + " ".join(f"--opt{i} v{i}" for i in range(35))
+        code, out = self.check(f"# Title\n\n## Install\n\n**Run the block below.** It installs the tool.\n\n```sh\n{command}\n```\n")
+        self.assertNotIn("paragraph of", out)
+        self.assertEqual(code, 0, out)
+
+    def test_a_list_in_a_code_block_is_not_a_run_of_bullets(self):
+        yaml = "```yaml\nsteps:\n" + "".join(f"  - run: step{i}\n" for i in range(10)) + "```\n"
+        code, out = self.check("# Title\n\n## Install\n\n**Run the steps below.** They run in order.\n\n" + yaml)
+        self.assertNotIn("bullets in a row", out)
+
+    def test_the_skim_view_leaves_out_the_lines_of_a_code_block(self):
+        code, out = self.check("# Title\n\n## Install\n\n**Run the command below.** It installs the tool.\n\n```sh\n/plugin install explain\n```\n", "--skim")
+        self.assertIn("**Run the command below.**", out)
+        self.assertNotIn("/plugin install explain", out)
+
+    def test_a_long_paragraph_after_a_code_block_is_still_listed(self):
+        code, out = self.check(f"# Title\n\n**Run it.** It works.\n\n```sh\nmake\n```\n\n{LONG}\n")
+        self.assertIn("paragraph of 61 words", out)
+
 
 if __name__ == "__main__":
     unittest.main()
