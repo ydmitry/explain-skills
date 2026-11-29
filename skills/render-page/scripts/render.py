@@ -33,7 +33,7 @@ SHRINK = 0.8  # a figure is shown at its drawn size down to this share of it, th
 INLINE = re.compile(
     r"(?P<code>(?P<cd>`+)(?P<ctext>.+?)(?P=cd))"
     r"|(?P<image>!\[[^\]]*\]\([^)]*\))"
-    r"|(?P<link>\[(?P<ltext>(?:[^\[\]]|\[[^\]]*\])+)\]\(\s*<?(?P<lurl>[^\s)>]+)>?(?:\s+\"[^\"]*\")?\s*\))"
+    r"|(?P<link>\[(?P<ltext>(?:[^\[\]]|\[[^\]]*\])+)\]\(\s*<?(?P<lurl>(?:[^\s()>]|\([^\s()>]*\))+)>?(?:\s+\"[^\"]*\")?\s*\))"
     r"|(?P<auto><(?P<aurl>(?:https?://|mailto:)[^>\s]+)>)"
     r"|(?P<note>\[\^[^\]]+\])"
     r"|(?P<tag></?[a-zA-Z][\w-]*(?:\s[^<>]*)?/?>|<!--)"
@@ -61,7 +61,7 @@ class Page:
             out.append(html.escape(s[at:m.start()], quote=False))
             at = m.end()
             if m.group("code"):
-                out.append(f"<code>{html.escape(m.group("ctext").strip() or m.group("ctext"), quote=False)}</code>")
+                out.append(f"<code>{html.escape(m.group('ctext').strip() or m.group('ctext'), quote=False)}</code>")
             elif m.group("image"):
                 self.error(line, "a picture inside a line of text: give it a paragraph of its own")
             elif m.group("link"):
@@ -118,7 +118,7 @@ class Page:
                 out.append(f"<pre><code>{html.escape(body, quote=False)}</code></pre>")
                 i = j + 1
                 continue
-            head = re.match(r"(#{1,6})\s+(.*?)\s*#*\s*$", line)
+            head = re.match(r"(#{1,6})\s+(.*?)(?:\s+#+)?\s*$", line)
             if head:
                 out.append(self.heading(len(head.group(1)), head.group(2), no))
                 i += 1

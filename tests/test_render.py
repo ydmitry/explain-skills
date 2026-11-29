@@ -1,5 +1,6 @@
 import importlib.util
 import re
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -187,6 +188,36 @@ class Render(Folder):
         self.assertIn('id="limits"', html)
         self.assertIn('id="limits-2"', html)
 
+    def test_a_heading_that_ends_in_a_hash_keeps_it(self):
+        code, out, html = self.render("# Learning C#\n\nWe ported it.\n\n## Why F# and C#\n\nBecause.\n\n## Limits ##\n\nOne.\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn("<title>Learning C#</title>", html)
+        self.assertIn("<h1>Learning C#</h1>", html)
+        self.assertIn('<h2 id="why-f-and-c">Why F# and C#</h2>', html)
+        self.assertIn('<a href="#why-f-and-c">Why F# and C#</a>', html)
+        self.assertIn('<h2 id="limits">Limits</h2>', html)
+
+    def test_a_link_with_parentheses_in_its_address_is_whole(self):
+        code, out, html = self.render("# T\n\nSee [the article](https://en.wikipedia.org/wiki/Retry_(computing)) for more.\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn('See <a href="https://en.wikipedia.org/wiki/Retry_(computing)">the article</a> for more.', html)
+
+
+class SystemPython(unittest.TestCase):
+    PYTHON = Path("/usr/bin/python3")
+
+    def test_both_scripts_parse_on_the_system_python_below_3_12(self):
+        if not self.PYTHON.is_file():
+            self.skipTest(f"{self.PYTHON} is not there")
+        old = subprocess.run([str(self.PYTHON), "-c", "import sys; print(sys.version_info < (3, 12))"],
+                             capture_output=True, text=True).stdout.strip()
+        if old != "True":
+            self.skipTest(f"{self.PYTHON} is 3.12 or newer")
+        for script in (R, C):
+            done = subprocess.run([str(self.PYTHON), "-c", "import sys; compile(open(sys.argv[1], encoding='utf-8').read(), sys.argv[1], 'exec')",
+                                   str(SKILLS / script)], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, f"{script}: {done.stderr}")
+
 
 class Contract(unittest.TestCase):
     def test_the_two_skills_hold_the_same_tokens(self):
@@ -223,6 +254,28 @@ class PageCheck(Folder):
         self.render()
         code, out = self.check()
         self.assertNotIn("Skim", out)
+
+    def test_a_hash_lost_from_a_word_is_a_problem(self):
+        self.render("# T\n\nWe use C# daily.\n")
+        self.page.write_text(self.page.read_text().replace("We use C# daily.", "We use C daily."))
+        code, out = self.check()
+        self.assertIn("PROBLEM words-differ", out)
+
+    def test_a_hash_escaped_in_the_text_passes(self):
+        self.render("# Learning C\\#\n\nWe use C\\# daily, and `C\\#` in code.\n")
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+
+    def test_a_stray_parenthesis_on_the_page_is_a_problem(self):
+        self.render()
+        self.page.write_text(self.page.read_text().replace("documented</a>.", "documented</a>)."))
+        code, out = self.check()
+        self.assertIn("PROBLEM words-differ", out)
+
+    def test_a_link_with_parentheses_in_its_address_passes(self):
+        self.render("# T\n\nSee [the docs (v2)](https://example.com/a_(b)) and (this) too.\n")
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
 
     @unittest.skipUnless(HAS_BROWSER, "the playwright package is not installed")
     def test_a_rendered_page_fits_a_phone(self):
