@@ -141,6 +141,73 @@ checked: 5 statements, contradicted: 1, no source: 0
         self.assertIn("NOT COUNTED", out)
         self.assertIn("counted=0", out)
 
+    def test_source_words_with_a_made_up_tail_do_not_count(self):
+        # CHECK-1: the first six words stand in notes.md, the rest ("after the rollback ...") in no source
+        code, out = self.quotes("""contradicted:
+  text: The fix shipped on 14 March, and 14214 requests were in the window.
+  source: The fix shipped on 2026-03-14 after the rollback failed twice in production.
+  at: notes.md
+  says: it shipped after a failed rollback
+
+checked: 5 statements, contradicted: 1, no source: 0
+""")
+        self.assertEqual(code, 0, out)
+        self.assertIn("the source words are not in any source", out)
+        self.assertIn("contradicted=1 counted=0", out)
+
+    def test_a_statement_with_a_made_up_tail_does_not_count(self):
+        # CHECK-1: the first six words stand in text.md, "1,200 at each mark" does not (the text says 770)
+        code, out = self.quotes("""contradicted:
+  text: The 504 errors come in bursts of about 1,200 at each mark.
+  source: The 504 errors cluster at the five-minute marks, about 770 each.
+  at: notes.md
+  says: 770, not 1,200
+
+checked: 5 statements, contradicted: 1, no source: 0
+""")
+        self.assertEqual(code, 0, out)
+        self.assertIn("these words are not in the text", out)
+        self.assertIn("contradicted=1 counted=0", out)
+
+    def short_lines(self):
+        """The text gets a table row and a sentence of two words; the notes a line of two words."""
+        (self.work / "text.md").write_text(TEXT + "\n| Setting | Value |\n|---|---|\n| Retries | 3 |\n\nNot fixed.\n")
+        (self.work / "notes.md").write_text(NOTES + "MAX_RETRIES = 5\n")
+
+    def test_a_statement_or_source_line_of_two_words_counts(self):
+        # CHECK-3: the brief asks for each table row; "| Retries | 3 |", "Not fixed." and "MAX_RETRIES = 5" are 2 words each
+        self.short_lines()
+        code, out = self.quotes("""contradicted:
+  text: | Retries | 3 |
+  source: MAX_RETRIES = 5
+  at: notes.md
+  says: 5 retries
+
+contradicted:
+  text: Not fixed.
+  source: The fix shipped on 2026-03-14.
+  at: notes.md
+  says: it shipped
+
+checked: 7 statements, contradicted: 2, no source: 0
+""")
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("NOT COUNTED", out)
+        self.assertIn("contradicted=2 counted=2", out)
+
+    def test_two_words_that_are_not_in_the_text_do_not_count(self):
+        self.short_lines()
+        code, out = self.quotes("""contradicted:
+  text: Not shipped.
+  source: The fix shipped on 2026-03-14.
+  at: notes.md
+  says: it shipped
+
+checked: 7 statements, contradicted: 1, no source: 0
+""")
+        self.assertEqual(code, 0, out)
+        self.assertIn('NOT COUNTED "Not shipped.": these words are not in the text', out)
+
     def test_a_statement_that_is_not_in_the_text_does_not_count(self):
         code, out = self.quotes("""contradicted:
   text: The outage lasted nine hours in total.
