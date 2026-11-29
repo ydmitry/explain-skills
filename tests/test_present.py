@@ -1,0 +1,238 @@
+import importlib.util
+import re
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+
+from util import run
+
+P = "render-presentation/scripts/present.py"
+C = "render-presentation/scripts/presentation_check.py"
+CLAIM = "Before the guard 3 of 8 checks passed, after it all 8 pass."
+FIG = f'''<svg xmlns="http://www.w3.org/2000/svg" id="fig-1" viewBox="0 0 320 120" role="img"
+     aria-label="{CLAIM}">
+  <defs><style>
+    #fig-1 .lbl {{ font-size: 12px; }}
+  </style></defs>
+  <rect x="24" y="40" width="42" height="20" rx="4" style="fill:var(--error)"/>
+  <text class="lbl" x="24" y="84">3 of 8 pass</text>
+  <rect x="184" y="40" width="112" height="20" rx="4" style="fill:var(--ok)"/>
+  <text class="lbl" x="184" y="84">all 8 pass</text>
+</svg>
+'''
+SLIDES = f"""# The guard and the checks
+
+One run, one machine.
+
+## The guard made every check pass
+
+Figure: {CLAIM}
+
+Takeaway: A bad header **never** registers.
+Key: yes
+Notes: One run on one machine showed it.
+
+## The guard now runs first
+
+1. Parse the header.
+2. Run the guard.
+
+| Check | Before | After |
+|---|---|---|
+| name | fail | pass |
+
+Takeaway: The order is the fix.
+
+## What one run does not show
+
+It was one machine. See `run.log`.
+
+Takeaway: Run it on a second machine.
+Key: yes
+"""
+HAS_BROWSER = importlib.util.find_spec("playwright") is not None
+
+
+class Folder(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        (self.dir / "figures" / "slides").mkdir(parents=True)
+        (self.dir / "figures" / "slides" / "fig-1.svg").write_text(FIG)
+        (self.dir / "slides.md").write_text(SLIDES)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def present(self, *args):
+        return run(P, "slides.md", *args, cwd=self.dir)
+
+    def check(self, *args):
+        return run(C, "slides.html", "slides.md", *args, cwd=self.dir)
+
+    def page(self):
+        return (self.dir / "slides.html").read_text()
+
+
+class Present(Folder):
+    def test_it_writes_one_page_and_counts_the_slides(self):
+        code, out = self.present()
+        self.assertEqual(code, 0, out)
+        self.assertIn("slides.html", out)
+        self.assertIn("slides=3 figures=1 key=2", out)
+
+    def test_each_slide_is_a_section_with_its_number_title_and_takeaway(self):
+        self.present()
+        page = self.page()
+        self.assertEqual(len(re.findall(r'<section class="slide[^"]*" id="slide-\d+"', page)), 4)  # the title slide and three
+        self.assertIn("2 / 3", page)
+        self.assertIn("<h2>The guard now runs first</h2>", page)
+        self.assertIn('<p class="takeaway">A bad header <strong>never</strong> registers.</p>', page)
+
+    def test_the_title_slide_holds_the_title_and_the_lines_under_it(self):
+        self.present()
+        cover = re.search(r'<section class="slide cover" id="slide-0">(.*?)</section>', self.page(), re.S).group(1)
+        self.assertIn("<h1>The guard and the checks</h1>", cover)
+        self.assertIn("One run, one machine.", cover)
+
+    def test_the_figure_is_inline_and_its_sentence_is_not_printed_as_a_caption(self):
+        self.present()
+        page = self.page()
+        self.assertIn('<svg xmlns="http://www.w3.org/2000/svg" id="fig-1"', page)
+        self.assertNotIn("<figcaption>", page)
+        self.assertEqual(page.count(CLAIM), 1)            # only as the figure's accessible name
+
+    def test_the_notes_are_in_the_page_and_the_key_line_is_not(self):
+        self.present()
+        page = self.page()
+        self.assertIn('<aside class="notes">One run on one machine showed it.</aside>', page)
+        self.assertNotIn("Key:", page)
+        self.assertNotIn("Takeaway:", page)
+
+    def test_the_page_asks_the_network_for_nothing(self):
+        self.present()
+        self.assertIsNone(re.search(r'(?:src|href)="(?:https?:)?//', self.page()))
+
+    def test_a_mark_with_no_figure_file_writes_no_page(self):
+        (self.dir / "figures" / "slides" / "fig-1.svg").unlink()
+        code, out = self.present()
+        self.assertEqual(code, 1)
+        self.assertIn("ERROR line 7", out)
+        self.assertFalse((self.dir / "slides.html").exists())
+
+    def test_a_slide_with_no_takeaway_writes_no_page(self):
+        (self.dir / "slides.md").write_text(SLIDES.replace("Takeaway: The order is the fix.\n", ""))
+        code, out = self.present()
+        self.assertEqual(code, 1)
+        self.assertIn("ERROR line 13", out)
+        self.assertIn("Takeaway", out)
+
+    def test_a_file_with_no_slide_writes_no_page(self):
+        (self.dir / "slides.md").write_text("# Only a title\n\nSome words.\n")
+        code, out = self.present()
+        self.assertEqual(code, 1)
+        self.assertIn("no `## ` slide", out)
+
+    def test_png_with_a_slide_that_is_not_there_is_refused(self):
+        code, out = self.present("--png", "2,9")
+        self.assertEqual(code, 1)
+        self.assertIn("no slide 9", out)
+
+    def test_png_key_with_no_key_slide_is_refused(self):
+        (self.dir / "slides.md").write_text(SLIDES.replace("Key: yes\n", ""))
+        code, out = self.present("--png", "key")
+        self.assertEqual(code, 1)
+        self.assertIn("no slide is marked", out)
+
+
+class Check(Folder):
+    def test_a_fresh_page_passes(self):
+        self.present()
+        code, out = self.check("--no-measure")
+        self.assertEqual(code, 0, out)
+        self.assertIn("measured=no", out)
+        self.assertTrue(out.strip().endswith("problems=0"), out)
+
+    def test_an_edited_page_is_a_problem(self):
+        self.present()
+        (self.dir / "slides.html").write_text(self.page().replace("The order is the fix.", "The order is the cause."))
+        code, out = self.check("--no-measure")
+        self.assertEqual(code, 1)
+        self.assertIn("PROBLEM not-the-render", out)
+        self.assertIn("PROBLEM words-differ", out)
+
+    def test_slides_changed_after_the_render_are_a_problem(self):
+        self.present()
+        (self.dir / "slides.md").write_text(SLIDES.replace("It was one machine.", "It was one laptop."))
+        code, out = self.check("--no-measure")
+        self.assertEqual(code, 1)
+        self.assertIn("PROBLEM not-the-render", out)
+
+    @unittest.skipUnless(HAS_BROWSER, "needs the playwright package")
+    def test_measured_a_fitting_deck_passes(self):
+        self.present()
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("measured=yes", out)
+
+    @unittest.skipUnless(HAS_BROWSER, "needs the playwright package")
+    def test_measured_a_slide_too_full_for_its_frame_is_a_problem(self):
+        rows = "".join(f"| check number {i} | fail | pass |\n" for i in range(40))
+        (self.dir / "slides.md").write_text(SLIDES.replace("| name | fail | pass |\n", rows))
+        self.present()
+        code, out = self.check()
+        self.assertEqual(code, 1)
+        self.assertIn("PROBLEM slide-overflow slide 2", out)
+
+
+@unittest.skipUnless(HAS_BROWSER, "needs the playwright package")
+class Cards(Folder):
+    def size(self, path):
+        data = path.read_bytes()
+        self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+        return struct.unpack(">II", data[16:24])
+
+    def test_png_key_writes_a_picture_of_each_key_slide_at_slacks_size_doubled(self):
+        code, out = self.present("--png", "key")
+        self.assertEqual(code, 0, out)
+        self.assertIn("cards=2/2", out)
+        cards = sorted(p.name for p in (self.dir / "cards" / "slides").iterdir())
+        self.assertEqual(cards, ["card-1.png", "card-3.png"])
+        self.assertEqual(self.size(self.dir / "cards" / "slides" / "card-1.png"), (2732, 2000))
+
+    def test_png_with_numbers_writes_those_slides(self):
+        code, out = self.present("--png", "2")
+        self.assertEqual(code, 0, out)
+        self.assertEqual([p.name for p in (self.dir / "cards" / "slides").iterdir()], ["card-2.png"])
+
+    def test_png_all_writes_every_slide_and_not_the_title_slide(self):
+        code, out = self.present("--png", "all")
+        self.assertEqual(code, 0, out)
+        self.assertIn("cards=3/3", out)
+
+    def test_a_class_name_of_a_figure_is_never_hidden_by_the_pages_own_rules(self):
+        fig = FIG.replace('<rect x="24"', '<rect class="bar notes count" x="24"')
+        (self.dir / "figures" / "slides" / "fig-1.svg").write_text(fig)
+        self.present()
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1366, "height": 1000})
+            page.goto((self.dir / "slides.html").as_uri())
+            page.evaluate("() => document.documentElement.setAttribute('data-card', '')")
+            shown = page.evaluate("() => getComputedStyle(document.querySelector('#fig-1 rect.bar')).display")
+            browser.close()
+        self.assertNotEqual(shown, "none")
+
+    def test_a_card_older_than_the_slides_is_a_warning(self):
+        self.present("--png", "2")
+        (self.dir / "slides.md").write_text(SLIDES.replace("It was one machine.", "It was one machine only."))
+        self.present()
+        code, out = self.check("--no-measure")
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN card-stale", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
