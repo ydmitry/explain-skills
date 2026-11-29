@@ -50,13 +50,22 @@ def flat(text: str):
     return "".join(parts), where
 
 
+def cuts(s: str, at: int, end: int) -> bool:
+    """True when s[at:end] starts or ends inside a longer word or number of s: "5" in "50", "80" in "8080",
+    "reliable" in "unreliable", "1" in "1.5"."""
+    return bool(re.search(r"(?:\w\w|\d[.,]\d)\Z", s[max(0, at - 2):at + 1])
+                or re.match(r"\w\w|\d[.,]\d", s[end - 1:end + 2]))
+
+
 def find(quote: str, text: str) -> list:
-    """Every place the quote stands in the text, as (first line, last line). A quote may run over line ends."""
+    """Every place the quote stands in the text as whole words, as (first line, last line). A quote may run over
+    line ends."""
     q = norm(quote)
     s, where = flat(text)
     out, at = [], s.find(q) if q else -1
     while at != -1:
-        out.append((where[at], where[at + len(q) - 1]))
+        if not cuts(s, at, at + len(q)):
+            out.append((where[at], where[at + len(q) - 1]))
         at = s.find(q, at + 1)
     return out
 
@@ -203,10 +212,13 @@ def refuse_says(says: str, quote: str, calc) -> str:
     """Why a row's `says` cannot stand, or ''."""
     if not says.strip():
         return "--says is empty: say the fact in plain words"
-    extra = sorted(numbers(says) - numbers(quote))
+    extra = sorted(numbers(says) - numbers(quote) - numbers(calc or ""))
     if extra and not calc:
         return (f"--says has {', '.join(extra)}, which the quote does not hold. Take the number from the quote; "
                 "if it follows by arithmetic or stands there in words, add --calc \"how it follows\"")
+    if extra:
+        return (f"--says has {', '.join(extra)}, which neither the quote nor --calc holds. --calc shows how each "
+                "number of --says follows from the quote, as in \"600 s is 10 minutes\"")
     return ""
 
 
