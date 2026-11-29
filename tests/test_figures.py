@@ -137,6 +137,24 @@ class Check(Folder):
         code, out = self.check()
         self.assertNotIn("raw-color", out)
 
+    def test_a_colour_that_does_not_follow_the_screen_is_a_problem(self):
+        for bad in (GOOD.replace("#fig-1 .lbl { font-size: 12px; }", "#fig-1 .lbl { font-size: 12px; } #fig-1 { --ok: #ff0000; --text: black; }"),
+                    GOOD.replace('style="fill:var(--ok)"', 'style="--x: red; fill: var(--x)"'),
+                    GOOD.replace('style="fill:var(--ok)"', 'style="fill:color-mix(in srgb, red 60%, white)"'),
+                    GOOD.replace('role="img"', 'role="img" style="background:white"'),
+                    GOOD.replace('style="fill:var(--ok)"', 'style="fill:var(--green)"')):
+            self.draw(bad)
+            code, out = self.check()
+            self.assertIn("PROBLEM fig-1: raw-color", out, bad)
+            self.assertEqual(code, 1, out)
+
+    def test_a_token_mix_and_a_token_kept_in_a_property_of_the_figure_pass(self):
+        for good in ('style="fill:color-mix(in srgb, var(--ok) 12%, var(--surface))"', 'style="--x: var(--ok); fill: var(--x)"',
+                     'style="fill:var(--ok-zone)"'):
+            self.draw(GOOD.replace('style="fill:var(--ok)"', good))
+            code, out = self.check()
+            self.assertNotIn("raw-color", out, good)
+
     def test_an_id_without_the_figures_id_is_a_problem(self):
         self.draw(GOOD.replace('<rect x="184"', '<rect id="after" x="184"'))
         code, out = self.check()
@@ -539,12 +557,59 @@ class DrawnValues(Folder):
         self.draw(self.BARS.replace('data-value="3"', 'data-value="5"'))
         self.assertIn("PROBLEM fig-1: value-not-in-text", self.check()[1])
 
+    RING = '<circle cx="160" cy="100" r="10" fill="none" style="stroke:var(--ok)" data-value="3" data-of="8" stroke-dasharray="%s"/>\n</svg>'
+
     def test_a_ring_is_filled_to_its_share(self):
-        ring = '<circle cx="160" cy="100" r="10" fill="none" style="stroke:var(--ok)" data-value="3" data-of="8" stroke-dasharray="%s"/>\n</svg>'
-        self.draw(GOOD.replace("</svg>", ring % "37.5 100"))
+        # r=10: the circle is 2 x pi x 10 = 62.83 long, and 3 of 8 of it is 23.56
+        self.draw(GOOD.replace("</svg>", self.RING % "23.562 39.270"))
         self.assertNotIn("value-", self.check()[1])
-        self.draw(GOOD.replace("</svg>", ring % "50 100"))
+        self.draw(GOOD.replace("</svg>", self.RING % "50 100"))
         self.assertIn("PROBLEM fig-1: value-mismatch", self.check()[1])
+
+    def test_a_ring_is_measured_against_its_circle_not_its_gap(self):
+        self.draw(GOOD.replace("</svg>", self.RING % "37.5 100"))     # 37.5 of 62.83: drawn 60% full for 3 of 8
+        out = self.check()[1]
+        self.assertIn("PROBLEM fig-1: value-mismatch", out)
+        self.assertIn("60%", out)
+        self.draw(GOOD.replace("</svg>", self.RING.replace('r="10"', 'r="10" pathLength="100"') % "37.5 100"))
+        self.assertNotIn("value-", self.check()[1])
+
+    def test_two_bars_of_one_length_pass_only_for_one_value(self):
+        same = self.BARS.replace('width="42" height="20" rx="4" data-value="3"', 'width="112" height="20" rx="4" data-value="3"')
+        self.draw(same)
+        code, out = self.check()
+        self.assertIn("PROBLEM fig-1: value-mismatch", out)
+        self.assertNotIn("value-scale-unclear", out)
+        self.assertEqual(code, 1, out)
+        self.draw(same.replace('data-value="3"', 'data-value="8"'))
+        self.assertNotIn("value-", self.check()[1])
+
+    PIE_CLAIM = "Of the 40 hours, 22 went to planned work, 12 to incidents and 6 to meetings."
+    PIE = f'''<svg xmlns="http://www.w3.org/2000/svg" id="fig-1" viewBox="0 0 360 200" role="img"
+     aria-label="{PIE_CLAIM}">
+  <g transform="translate(100 100) rotate(-90)" style="fill:none; stroke-width:80">
+    <circle r="40" pathLength="100" stroke-dasharray="55 100" stroke-dashoffset="%s" data-value="22" data-of="40" style="stroke:var(--info)"/>
+    <circle r="40" pathLength="100" stroke-dasharray="30 100" stroke-dashoffset="%s" data-value="12" data-of="40" style="stroke:var(--warn)"/>
+    <circle r="40" pathLength="100" stroke-dasharray="15 100" stroke-dashoffset="%s" data-value="6" data-of="40" style="stroke:var(--muted)"/>
+  </g>
+  <text x="226" y="80" font-size="14">22 planned work</text>
+  <text x="226" y="104" font-size="14">12 incidents</text>
+  <text x="226" y="128" font-size="14">6 meetings</text>
+</svg>
+'''
+
+    def test_the_slices_of_a_pie_lie_side_by_side(self):
+        self.text.write_text(f"# Title\n\nWhere the hours went.\n\nFigure: {self.PIE_CLAIM}\n")
+        brief = f"# Figure brief: text.md\n\n## fig-1\nclaim: {self.PIE_CLAIM}\nshape: pie\ndata: 22 planned work, 12 incidents, 6 meetings (text.md:5)\nconstraints:\n"
+        self.draw(self.PIE % (0, -55, -85), brief)
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("value-", out)
+        self.draw(self.PIE % (0, 0, 0), brief)                      # every slice starts at the top: they overlap
+        code, out = self.check()
+        self.assertIn("PROBLEM fig-1: value-mismatch", out)
+        self.assertIn("stroke-dashoffset", out)
+        self.assertEqual(code, 1, out)
 
     def test_cells_are_counted(self):
         def cells(on):
@@ -589,3 +654,38 @@ class LimitOnAShare(Folder):
         out = self.check()[1]
         self.assertIn("value-not-drawn", out)
         self.assertIn("the top row", out)
+
+
+@unittest.skipUnless(HAS_BROWSER, "the playwright package is not installed")
+class SwimlaneRecipe(Folder):
+    """The swimlane recipe draws its arrows so that the check can tell a reversed one."""
+
+    CLAIM = "Every build goes to staging; only a build that a person has approved goes on to production."
+
+    def recipe(self):
+        shapes = (SKILLS / "draw-figures/references/svg-shapes.md").read_text()
+        block = re.search(r"### Swimlane\n.*?```xml\n(.*?)```", shapes, re.S).group(1)
+        return block[block.find("<svg"):block.rindex("</svg>") + 6]
+
+    def draw_recipe(self, svg):
+        self.text.write_text("# Title\n\nThe figure is drawn with these labels: pipeline; person; build; staging; approved; production.\n\n"
+                             f"Figure: {self.CLAIM}\n")
+        self.draw(svg, f"# Figure brief: text.md\n\n## fig-1\nclaim: {self.CLAIM}\nshape: swimlane\n"
+                       "data: pipeline; person; build; staging; approved; production (text.md:3)\nconstraints:\n")
+
+    def test_the_recipe_as_it_stands_passes_with_its_arrows_checked(self):
+        self.draw_recipe(self.recipe())
+        code, out = run(F, "check", self.text)
+        self.assertIn("measured=yes", out)
+        self.assertNotIn("manifest-", out)
+        self.assertEqual(code, 0, out)
+
+    def test_a_reversed_arrow_in_the_recipe_is_a_problem(self):
+        svg = self.recipe()
+        first = re.search(r'<path d="M([\d.]+) ([\d.]+) H([\d.]+)"([^>]*)/>', svg)
+        self.assertIn("marker-end", first.group(4), "the recipe's first edge carries its head as marker-end")
+        x1, y, x2, rest = first.groups()
+        self.draw_recipe(svg.replace(first.group(0), f'<path d="M{x2} {y} H{x1}"{rest}/>'))   # drawn from staging back to build
+        code, out = run(F, "check", self.text)
+        self.assertIn("PROBLEM fig-1: manifest-edge-mismatch", out)
+        self.assertEqual(code, 1, out)
