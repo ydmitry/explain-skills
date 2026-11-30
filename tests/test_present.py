@@ -225,6 +225,71 @@ class Cards(Folder):
             browser.close()
         self.assertNotEqual(shown, "none")
 
+    def shown_on_a_card(self, selector):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1366, "height": 1000})
+            page.goto((self.dir / "slides.html").as_uri())
+            page.evaluate("() => document.documentElement.setAttribute('data-card', '')")
+            shown = page.evaluate("s => getComputedStyle(document.querySelector(s)).display", selector)
+            box = page.evaluate("() => { const r = document.querySelector('#slide-1 .fig').getBoundingClientRect(); return [r.top, r.bottom]; }")
+            browser.close()
+        return shown != "none", box
+
+    def test_a_card_shows_no_slide_number(self):
+        self.present()
+        self.assertFalse(self.shown_on_a_card("#slide-1 .count")[0])
+
+    def test_a_card_with_a_figure_gives_its_takeaways_room_to_the_figure(self):
+        self.present()
+        shown, (top, bottom) = self.shown_on_a_card("#slide-1 .takeaway")
+        self.assertFalse(shown)
+        self.assertGreater(bottom - top, 600)
+
+    def test_a_card_with_no_figure_keeps_its_takeaway(self):
+        self.present()
+        self.assertTrue(self.shown_on_a_card("#slide-3 .takeaway")[0])
+
+    def test_png_prints_the_takeaway_a_card_with_a_figure_left_out(self):
+        code, out = self.present("--png", "key")
+        self.assertEqual(code, 0, out)
+        self.assertIn("card-1 takeaway: A bad header never registers.", out)
+        self.assertNotIn("card-3 takeaway", out)
+
+    def style_on_a_slide(self, script):
+        self.present()
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1366, "height": 1000})
+            page.goto((self.dir / "slides.html").as_uri())
+            got = page.evaluate(script)
+            browser.close()
+        return got
+
+    def test_a_figure_stands_on_the_slide_with_no_box_around_it(self):
+        got = self.style_on_a_slide("() => { const s = getComputedStyle(document.querySelector('#slide-1 .fig')); return [s.borderTopWidth, s.backgroundColor]; }")
+        self.assertEqual(got, ["0px", "rgba(0, 0, 0, 0)"])
+
+    def test_a_takeaway_is_a_plain_line_with_no_box(self):
+        got = self.style_on_a_slide("() => { const s = getComputedStyle(document.querySelector('#slide-1 .takeaway')); return [s.borderTopWidth, s.backgroundColor]; }")
+        self.assertEqual(got, ["0px", "rgba(0, 0, 0, 0)"])
+
+    def test_the_slide_number_is_a_line_of_progress_on_the_bottom_edge(self):
+        got = self.style_on_a_slide("""() => [1, 2, 3].map(n => { const s = document.querySelector('#slide-' + n);
+            const c = s.querySelector('.count').getBoundingClientRect(), r = s.getBoundingClientRect();
+            return [Math.round(c.width / r.width * 100), r.bottom - c.bottom <= 1, c.height < 12]; })""")
+        self.assertEqual(got, [[33, True, True], [67, True, True], [100, True, True]])
+
+    def test_a_slides_title_has_no_rule_under_it(self):
+        got = self.style_on_a_slide("() => getComputedStyle(document.querySelector('#slide-1 h2'), '::after').content")
+        self.assertEqual(got, "none")
+
+    def test_the_takeaway_is_as_large_as_the_body(self):
+        got = self.style_on_a_slide("() => parseFloat(getComputedStyle(document.querySelector('#slide-2 .takeaway')).fontSize) >= parseFloat(getComputedStyle(document.querySelector('#slide-2 .body')).fontSize)")
+        self.assertTrue(got)
+
     def test_a_card_older_than_the_slides_is_a_warning(self):
         self.present("--png", "2")
         (self.dir / "slides.md").write_text(SLIDES.replace("It was one machine.", "It was one machine only."))
