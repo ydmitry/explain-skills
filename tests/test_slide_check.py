@@ -141,5 +141,13 @@ class SlideCheck(unittest.TestCase):
         self.assertEqual(code, 0, out)
 
 
+    def test_a_number_that_ends_a_sentence_is_no_list_marker(self):
+        (self.dir / "text.md").write_text(TEXT + "\nIt needs Windows 10, or Windows 11. A public beta is out.\n")
+        line = "It needs Windows 10, or Windows 11. A public beta is out."
+        (self.dir / "slides.md").write_text(SLIDES.replace("A bad header never registers.\n\nTakeaway", line + "\n\nTakeaway"))
+        code, out = run(C, "slides.md", "text.md", cwd=self.dir)
+        self.assertEqual(code, 0, out)
+
+
 if __name__ == "__main__":
     unittest.main()
