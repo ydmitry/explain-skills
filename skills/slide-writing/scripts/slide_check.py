@@ -93,8 +93,9 @@ def read_slides(text: str):
             continue
         if re.match(r"\s*!\[.*\]\([^)]*\)\s*$", line) or re.match(r"\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$", line):
             continue                                                    # a picture line, the rule under a table's head
-        cur["items"] += bool(ITEM.match(line))
-        cur["body"].append(plain(ITEM.sub("", line, 1)))
+        item = ITEM.match(line)                                         # a marker opens the line; "Windows 11. A" holds none
+        cur["items"] += bool(item)
+        cur["body"].append(plain(line[item.end():] if item else line))
         cur["said"].append(cur["body"][-1])
     return title, slides
 
