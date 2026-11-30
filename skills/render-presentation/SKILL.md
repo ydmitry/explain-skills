@@ -38,7 +38,7 @@ When the script prints `ERROR line N`, it wrote no page. Fix that line of the sl
 
 - **Save the few key slides, not all of them.** About four tell the story in a thread; more is a burden on its readers. Use `all` only when asked.
 - **A picture is 1366 by 1000, saved at twice that size.** That is the proportion Slack shows whole in a thread. The slide is laid out again for it: the same words and figure in another frame.
-- **A picture stands alone, so it carries the title and the figure.** It has no slide number: a few pictures in a thread are not a series. Where the slide has a figure, the takeaway is left off and its room goes to the figure. The script prints it as `card-N takeaway: ...`: give those lines to the user as the words of the message. A slide with no figure keeps its takeaway.
+- **A picture stands alone, so it carries the title and the figure.** It has no slide number: that number counts slides the chat does not show. The pictures are still read in the order posted, which is why `slide-writing` makes the key slides a series of their own. Where the slide has a figure, the takeaway is left off and its room goes to the figure. The script prints it as `card-N takeaway: ...`: give those lines to the user as the words of the message. A slide with no figure keeps its takeaway.
 - **Its colours are fixed, on a light ground.** A picture cannot follow a dark screen.
 - The files are `cards/<name of the slides>/card-N.png` beside the page, where `N` is the slide's number.
 
