@@ -30,6 +30,21 @@ One command for a text someone will rely on: a report, findings, a write-up, a R
 - **The work is done and no record was kept:** start at step 2. Do not rebuild a record from memory. In step 4 give `check-sources` the files, the transcript or the notes the text was written from, and say in the report that no record was kept.
 - **A draft exists:** start at step 2, as a rewrite that keeps every fact.
 
+## When a subagent writes
+
+The writer reads the skill and the sources itself. So **the brief hands both over by path and adds no rule of its own:** it is these lines, filled in, and nothing more.
+
+```
+You write one text. The reader: <who they are and what they will do with it>. They were not in this work.
+Asked for, in the user's words: <the request, copied>
+Read to the end, then follow: <the path of the SKILL.md of each step you hand over>
+Write from all of these: <the path of every source: the keep-sources folder, the files, the notes. A folder stands for all its files>
+Write to: <path>
+Reply with the path and the last line the step's check printed.
+```
+
+What only this chat holds goes into a notes file first, and that file is one of the sources. The steps you keep run on the text as it comes back.
+
 ## After a read
 
 1. Fix what blocks: a counted contradiction from `check-sources`, or a condition of `cold-read` that holds.
