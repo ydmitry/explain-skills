@@ -144,6 +144,8 @@ It is not measured.
 
 The slides are one Markdown file, with a `## ` heading for each slide. `slide_check.py` lists a slide with no takeaway, with too many words, or with a word or number the text does not hold. The skill also marks the few key slides, about four, that tell the story alone.
 
+**Each slide continues the one before it.** The titles are written first and read as one text: each takes up a thing the slide before showed, by its name, and says one new thing. The key slides are checked as a series of their own, since a chat shows them and no other. The check warns where the title of a key slide takes up no word of the key slide before it, and where a title opens with a word such as "It" or "Also".
+
 ## render-presentation
 
 **One HTML presentation from the file of slides, and pictures of the slides you name.** The page is one file that asks the network for nothing; a slide fills the screen, whatever its proportion.
@@ -245,6 +247,7 @@ The limits: one model as reader and judge, 12 write-ups of four synthetic sessio
 | A count of statements with no source is stable | No: two readings of one text differed as much as planted sentences moved it. This is why "no source" does not block. | an earlier prompt |
 | `keep-sources` | Not measured here. | |
 | `draw-figures`, `render-page` | Not measured. Their scripts have tests, and each was tried once by its author on one text. | |
+| `slide-writing`: each slide continues the one before | On eight texts, three decks each, a model reader called 14 of 73 boundaries between key slides a new start, against 27 of 72 before the rule, and picked the new key slides in 41 of 48 blind pairs. 12 of 187 titles said something the text does not, against 8 of 171. The wording without the warning: 22 of 71 new starts, 4 of 196 such titles. No person read a card. | Haiku writes, Sonnet reads, 2026-11-30 |
 | `slide-writing`, `render-presentation`, `present-well` | Not compared with no skill. On eight tasks a small model finished 14 of 16 runs with every check clean; the failing task passed 3 of 3 after one line was added. Nothing shows that the slides help an audience. | Haiku, 2026-11-29 |
 
 A model reader cannot judge whether a text is pleasant to read. Treat the form rules as one person's taste, written down.
