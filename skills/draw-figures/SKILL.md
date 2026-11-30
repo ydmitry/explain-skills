@@ -107,7 +107,7 @@ The two numbers are house style. They come from the figures that were picked in 
 - **A mark that draws a number carries it:** `data-value="620"` on a bar, with `data-of` for a share of a whole. The check then compares the drawing with its numbers.
 - **Its ids and its style rules start with its own id,** so several figures can stand inline in one page.
 
-`place` leaves a file that shows correctly wherever a browser draws it: on GitHub, in an editor's preview, in a page. Where an image is needed, as in a chat message or an issue tracker, use the pictures that `preview` writes.
+`place` leaves a file that shows correctly wherever a browser draws it: on GitHub, in an editor's preview, in a page. Where an image is needed, as in a chat message or an issue tracker, use the pictures that `preview` writes. They are saved at twice the drawn size, so a figure 400 wide is a picture about 800 pixels wide: where the place lets you set a width, as GitHub does with `<img width="400">`, give the drawn one.
 
 ## What a clean check does not show
 
