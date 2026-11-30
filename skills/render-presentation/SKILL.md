@@ -38,6 +38,7 @@ When the script prints `ERROR line N`, it wrote no page. Fix that line of the sl
 
 - **Save the few key slides, not all of them.** About four tell the story in a thread; more is a burden on its readers. Use `all` only when asked.
 - **A picture is 1366 by 1000, saved at twice that size.** That is the proportion Slack shows whole in a thread. The slide is laid out again for it: the same words and figure in another frame.
+- **A picture stands alone, so it carries the title and the figure.** It has no slide number: a few pictures in a thread are not a series. Where the slide has a figure, the takeaway is left off and its room goes to the figure. The script prints it as `card-N takeaway: ...`: give those lines to the user as the words of the message. A slide with no figure keeps its takeaway.
 - **Its colours are fixed, on a light ground.** A picture cannot follow a dark screen.
 - The files are `cards/<name of the slides>/card-N.png` beside the page, where `N` is the slide's number.
 
@@ -50,11 +51,11 @@ When the script prints `ERROR line N`, it wrote no page. Fix that line of the sl
 | a title slide | the `# ` title and the lines under it |
 | each slide's title, body and takeaway | the slides, word for word |
 | each figure | `fig-N.svg`. Its sentence is the figure's accessible name and is not printed: the slide's title is its caption |
-| each slide's number, `n / N` | counted by the script |
+| each slide's place in the series | a line on the slide's bottom edge, as long as the part of the series shown so far. The number `n / N` stays in the page for a screen reader |
 | a switch named Notes | shows the `Notes:` lines under their slides |
 | a switch for a light or a dark screen | follows the system until the reader picks |
 
-**The numbers and the two switches are the only words the page adds.** It is one file, it carries its figures inside it, and it asks the network for nothing.
+**The numbers and the two switches are the only words the page adds.** A slide has no frame of its own: no rule under the title, no box around the figure or the takeaway. It is one file, it carries its figures inside it, and it asks the network for nothing.
 
 A slide fills the screen, whatever the screen's proportion. The arrow keys, the space bar and a scroll move between slides. On a phone held upright a slide is as tall as what it holds.
 

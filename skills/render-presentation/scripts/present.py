@@ -10,7 +10,8 @@ words it adds are each slide's number and two switches.
 
 --png WHICH also saves slides as pictures, into cards/<name of the file>/card-N.png beside the page:
 `key` for the slides marked `Key: yes`, `all` for every slide, or numbers such as `2,5,7`. A picture is
-1366 by 1000 at twice the size, on a light ground. It needs the playwright package.
+1366 by 1000 at twice the size, on a light ground, with no slide number. A picture of a slide with a
+figure leaves the takeaway out and prints it as `card-N takeaway: ...`. It needs the playwright package.
 
 Prints the page's path and `slides=N figures=M key=K`, then `cards=made/asked` when --png is given.
 `ERROR line N: ...` lines and `errors=N` (exit 1) when it wrote no page.
@@ -112,7 +113,7 @@ def present(path: Path, figures: Path = None):
         take = "\n".join(f'<p class="takeaway">{deck.inline(t, no)}</p>' for no, t in s["takeaways"])
         notes = "\n".join(f'<aside class="notes">{deck.inline(t, no)}</aside>' for no, t in s["notes"])
         out.append(f'<section class="slide{" key" if s["key"] else ""}" id="slide-{n}">\n<div class="in">\n'
-                   f'<div class="count" data-chrome>{n} / {len(slides)}</div>\n'
+                   f'<div class="count" data-chrome style="--at:{n / len(slides):.4f}">{n} / {len(slides)}</div>\n'
                    f'<h2>{deck.inline(s["title"], s["line"])}</h2>\n<div class="body">\n{body}\n</div>\n{take}\n'
                    + (notes + "\n" if notes else "") + "</div>\n</section>")
     if deck.errors:
@@ -193,6 +194,10 @@ def main(argv=None) -> int:
     made, why = cards(target, numbers, target.parent / "cards" / a.slides.stem)
     for m in made:
         print(m)
+    for m in made:                      # a card with a figure leaves its takeaway out: it goes into the message
+        s = slides[int(m.stem.split("-")[1]) - 1]
+        if any(text.startswith("Figure:") for _, text in s["body"]):
+            print(f"{m.stem} takeaway: {render.plain(s['takeaways'][0][1])}")
     if why:
         print(f"ERROR the pictures were not made: {why}")
     print(f"cards={len(made)}/{len(numbers)}")

@@ -13,16 +13,16 @@
          overflow-wrap: break-word; }
 
   /* a slide fills the screen, whatever its proportion; its type is sized from the slide's shorter side */
-  .slide { height: 100vh; height: 100svh; container-type: size; scroll-snap-align: start; overflow: hidden;
+  .slide { position: relative; height: 100vh; height: 100svh; container-type: size; scroll-snap-align: start; overflow: hidden;
            border-bottom: 1px solid var(--border); }
   .in { height: 100%; max-width: 1500px; margin: 0 auto; padding: 5.5cqmin 7cqmin 5cqmin;
-        display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; row-gap: 2.6cqmin; }
+        display: grid; grid-template-rows: auto minmax(0, 1fr) auto; row-gap: 2.6cqmin; }
   .in > * { min-width: 0; margin: 0; }
-  div.count { font-family: var(--font-mono); font-size: clamp(12px, 2cqmin, 22px); letter-spacing: .08em; color: var(--text-dim); }
+  /* a slide's place in the series is a line on its bottom edge; its number stays in the page for a screen reader */
+  div.count { position: absolute; left: 0; bottom: 0; height: max(4px, 0.6cqmin); width: calc(var(--at, 0) * 100%);
+              background: var(--accent); overflow: hidden; font-size: 0; color: transparent; }
   h1, h2 { line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance; font-weight: 700; }
   h2 { font-size: clamp(22px, 5.4cqmin, 68px); }
-  h2::after { content: ""; display: block; width: 9cqmin; height: max(3px, 0.5cqmin); margin-top: 2cqmin;
-              background: var(--accent); border-radius: 2px; }
   .body { font-size: clamp(16px, 3.6cqmin, 44px); display: flex; flex-direction: column; justify-content: safe center;
           gap: 2cqmin; overflow: hidden; }
   .body > * { margin: 0; min-width: 0; flex: 0 0 auto; }
@@ -50,19 +50,15 @@
   th:last-child, td:last-child { padding-right: 0; }
 
   /* a figure takes the room the slide has left, and grows with it */
-  .body > .fig { flex: 1 1 0; min-height: 0; position: relative; background: var(--surface); border: 1px solid var(--border);
-                 border-radius: 1.4cqmin; }
+  .body > .fig { flex: 1 1 0; min-height: 0; position: relative; }
   .fig svg { position: absolute; inset: 0; width: 100%; height: 100%; font-family: var(--font-body); }
   .fig svg text { fill: var(--text); }
 
-  .takeaway { font-size: clamp(15px, 2.9cqmin, 34px); font-weight: 650; line-height: 1.3; padding: 1.8cqmin 2.4cqmin;
-              color: var(--info-ink); background: var(--info-zone); border: 1px solid var(--info-line); border-radius: 1.4cqmin; }
+  .takeaway { font-size: clamp(16px, 3.6cqmin, 44px); font-weight: 650; line-height: 1.3; }
   aside.notes { display: none; font-size: clamp(14px, 2.2cqmin, 24px); color: var(--text-dim); border-top: 1px dashed var(--border); padding-top: 1.4cqmin; }
 
   .cover .in { grid-template-rows: minmax(0, 1fr) auto minmax(0, 1.4fr); }
   .cover h1 { grid-row: 2; font-size: clamp(30px, 8cqmin, 104px); }
-  .cover h1::before { content: ""; display: block; width: 9cqmin; height: max(4px, 0.7cqmin); margin-bottom: 3.4cqmin;
-                      background: var(--accent); border-radius: 2px; }
   .cover .body { grid-row: 3; justify-content: flex-start; color: var(--text-dim); }
 
   /* the two switches */
@@ -77,7 +73,7 @@
   body.notes aside.notes { display: block; }
   html:has(body.notes) { scroll-snap-type: none; }
   body.notes .slide { height: auto; min-height: 100vh; min-height: 100svh; container-type: inline-size; }
-  body.notes .in { grid-template-rows: auto auto minmax(0, 1fr) auto auto; min-height: 100vh; min-height: 100svh; height: auto; }
+  body.notes .in { grid-template-rows: auto minmax(0, 1fr) auto auto; min-height: 100vh; min-height: 100svh; height: auto; }
   body.notes .body > .fig { flex: 0 0 auto; }
   body.notes .fig svg { position: static; height: auto; max-height: 60vh; }
   @media (max-width: 640px) and (orientation: portrait) {
@@ -85,15 +81,16 @@
     html:not([data-card]) .slide { height: auto; min-height: 100vh; min-height: 100svh; container-type: inline-size; }
     html:not([data-card]) .in { height: auto; min-height: 100vh; min-height: 100svh; padding: 28px 22px 64px; row-gap: 18px; }
     html:not([data-card]) .body { gap: 14px; overflow: visible; }
-    html:not([data-card]) .body > .fig { flex: 0 0 auto; border-radius: 10px; }
+    html:not([data-card]) .body > .fig { flex: 0 0 auto; }
     html:not([data-card]) .fig svg { position: static; height: auto; display: block; }
-    html:not([data-card]) .takeaway { padding: 12px 14px; border-radius: 10px; }
-    html:not([data-card]) h2::after { width: 44px; margin-top: 12px; }
   }
   /* a slide saved as a picture: no switches, nothing that moves */
   html[data-card] { scroll-snap-type: none; }
   html[data-card] body > .bar { display: none; }
   html[data-card] .slide { border-bottom: 0; }
+  /* a picture stands alone in a chat: no place in a series, and where a figure is, its room goes to the figure */
+  html[data-card] div.count { display: none; }
+  html[data-card] .slide:has(.body > .fig) p.takeaway { display: none; }
   @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
   @media print { body > .bar { display: none; } html { scroll-snap-type: none; } .slide { break-after: page; border: 0; } }
 </style>
