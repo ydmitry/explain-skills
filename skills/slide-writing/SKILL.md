@@ -29,6 +29,18 @@ A slide is seen for a few seconds, often alone: on a screen while someone talks,
 3. **Put them in the order of the argument:** the main point first, then what shows it, then what it does not show, then the next step.
 4. **Leave out what only supports.** How the work went, a definition, a list of terms and a source's path stay in the text. A limit of the result is a claim and gets its slide.
 
+## Each slide continues the one before
+
+A row of true claims is not yet a story. A reader who meets slide after slide with nobody speaking has only the slides to say why one follows the other.
+
+**Write all the titles first, and read them as one text.** Each title after the first takes up one thing the slide before it showed, by its name, and says one new thing about it. Then write the bodies.
+
+- **Ask what the slide before leaves open, and put next the slide that answers it.** "The guard made every check pass" leaves open how. "The guard now runs first" answers that. "One run on one machine showed it" does not, so it comes later.
+- **The tie is found in the text, never made.** Where the text does not connect two claims, no title connects them: not with "so" or "because", and not with a word borrowed from the slide before. Change the order, or let the slide start anew.
+- **Name the thing again.** "It", "This" or "Also" at the start of a title points at a slide the reader may not see: a slide is often seen alone.
+- **A slide that opens a new part names what it belongs to.** "One run on one machine does not show a second machine", not "What this does not show".
+- **Two slides that could change places with nobody noticing are not yet in a story.** Move one, until the order shows.
+
 ## What goes on a slide
 
 - **Few words:** a body of 40 words at most, a title of 14, a takeaway of 20. What needs more stays in the text.
@@ -67,7 +79,13 @@ Notes: One run on one machine showed it.
 
 ## The key slides
 
-**Mark the few slides that tell the story alone,** about four: the main point, the result it rests on, its limit, the next step. They are the ones saved as pictures for a chat, where more than a few is too much for a thread.
+**Mark the few slides that tell the story alone,** about four: often the main point, the result it rests on, its limit and the next step. They are the ones saved as pictures for a chat, where more than a few is too much for a thread.
+
+**A chat shows the key slides and no other, so pick them as one path through the slides.** Start at the main point. As the next key slide take the one that answers what the last key slide leaves open. A limit or a next step, when it is among them, comes last.
+
+Then read the titles of the key slides alone, in order.
+
+When a key slide relies on a thing that only a slide you left out showed, the reader of the chat never met that thing. Mark the slide that introduces it as key, or name the thing in the title. The name of the subject is no tie: nearly every slide holds it.
 
 The user may change the pick before any picture is made. Say in your report which slides you marked.
 
@@ -77,15 +95,29 @@ The user may change the pick before any picture is made. Say in your report whic
 
 It lists a slide with no takeaway, with two figures or with too many words, and **a word or a number on a slide that the text does not hold.** Small words that carry no fact, such as "the", "is" and "they", are not looked up; "not", "no" and "all" are. For a word it lists, say it in the text's words. If the slide needs it, the text is missing it: add it there first, where it is checked with the rest.
 
-A line that starts `WARN` is a title that names a topic, a list of more than five items, or more than five key slides. Fix it, or say why it stays.
+A line that starts `WARN` is one of five things. Fix it, or say why it stays.
+
+| `WARN` | What it found |
+|---|---|
+| `label-title` | a title that names a topic |
+| `long-list` | a list of more than five items |
+| `many-key-slides` | more than five key slides |
+| `key-no-link` | a key slide whose title takes up no word that the key slide before it showed |
+| `pointer-title` | a title that opens with a pointing word, such as "It" or "Also" |
+
+For `key-no-link` a word counts in its longer forms too (`interrupt`, `interrupted`). Small words such as "not" and the speaker's notes tie nothing. From five slides up, neither does a word that over six slides in ten hold: the subject of them all.
+
+**Do not bend a title to clear `key-no-link`.** Mark another slide as key, or leave the line and say why in your report.
 
 Without `TEXT` the check cannot compare, and prints `source=no`. Say so in your report.
 
-The numbers 40, 14, 20 and five are house style, chosen so that a script can count them. No study tests them.
+The numbers 40, 14, 20, five and six in ten are house style, chosen so that a script can count them. No study tests them.
 
 ## What a clean check does not show
 
 `problems=0` shows the form and where the words came from. **It does not show that the slides carry the text's point,** or that the order argues it. Read the titles alone, in order: they should tell the story.
+
+A shared word is the least a tie needs. Two titles can share one and tell no story, and a key slide can continue the one before it with no word in common. Whether one slide continues another, only a reader can tell.
 
 ## With the other skills
 

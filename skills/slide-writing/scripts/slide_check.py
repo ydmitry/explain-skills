@@ -19,6 +19,10 @@ Exit 0 when problems=0.
   WARN label-title        a title of one or two words names a topic and states no claim
   WARN long-list          a slide lists more than 5 items
   WARN many-key-slides    more than 5 slides are marked as key
+  WARN key-no-link        the title of a key slide takes up no word that the key slide before it showed. A word
+                          counts in a longer form too (interrupt, interrupted). Small words, the speaker's notes
+                          and, in a file of 5 slides or more, a word that over 6 slides in 10 hold do not count
+  WARN pointer-title      a title opens with a word that points at another slide (it, this, also, but)
 
 Without TEXT the two origin checks do not run and the output says `source=no`.
 """
@@ -27,6 +31,7 @@ import sys
 from pathlib import Path
 
 MAX_BODY, MAX_TITLE, MAX_TAKEAWAY, MAX_ITEMS, MAX_KEYS = 40, 14, 20, 5, 5
+COMMON, COMMON_FROM = 0.6, 5        # a word that over 6 slides in 10 hold is the subject of the whole file: it ties nothing
 TOKEN = re.compile(r"\d+(?:[.,]\d+)*|[^\W\d_][^\W_]*")
 WORD = re.compile(r"[^\W_]+")
 FIELD = re.compile(r"(Takeaway|Figure|Notes|Key):\s*(.*?)\s*$")
@@ -35,6 +40,15 @@ ITEM = re.compile(r"\s*(?:[-*+]|\d+[.)])\s+")
 SMALL_WORDS = ("""a an the and or but so of to in on at by for from with as into over under about than then
 is are was were be been being am do does did has have had it its this that these those they them their he she
 his her we us our you your i me my which who whom whose what when where there here if while""")
+# words that tie no slide to another: the small words, and words of number, order, amount and manner
+NO_TIE_WORDS = SMALL_WORDS + """ not no nor all every each any some many much more most less least few both either
+neither own same other another such only also just very too even still yet again once ever never always often already
+now can could will would may might must should shall cannot after before during between through against without
+within because until although though whether how why one two three four five six seven eight nine ten first second
+third last next new onto upon off out up down per via done having"""
+# a title that opens with one of these needs another slide to be read first
+POINTERS = """it its this that these those they their them he she his her also but however then later so and or next
+instead therefore thus yet still meanwhile afterwards otherwise"""
 
 
 def plain(md: str) -> str:
@@ -104,6 +118,25 @@ def count(s: str) -> int:
     return len(WORD.findall(s))
 
 
+def same_word(a: str, b: str) -> bool:
+    """One word, or a word of four letters or more and a form of it up to three letters longer."""
+    short, long = sorted((a, b), key=len)
+    return a == b or (len(short) >= 4 and long.startswith(short) and len(long) - len(short) <= 3)
+
+
+def shown(slide: dict) -> set:
+    """The words a reader of the slide sees. The speaker's notes are not on a slide."""
+    return tokens(" ".join([slide["title"], *slide["body"], *slide["takeaways"], *slide["figures"]]))[0]
+
+
+def tie(slide: dict, before: dict, no_tie: set, slides: list) -> list:
+    """The words of a slide's title that the slide `before` showed, less the words most slides hold."""
+    was = shown(before) - no_tie
+    held = [shown(s) for s in slides] if len(slides) >= COMMON_FROM else []
+    common = lambda w: sum(any(same_word(w, v) for v in h) for h in held) > COMMON * len(slides)
+    return [w for w in sorted(tokens(slide["title"])[0] - no_tie) if any(same_word(w, v) for v in was) and not common(w)]
+
+
 def main(argv=None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or len(args) > 2 or args[0] in ("-h", "--help"):
@@ -118,7 +151,9 @@ def main(argv=None) -> int:
     title, slides = read_slides(raw)
     source = tokens(plain(paths[1].read_text())) if len(paths) == 2 else None
     SMALL = tokens(SMALL_WORDS)[0] | {"a", "i"}
+    NO_TIE, POINT = tokens(NO_TIE_WORDS)[0] | {"a", "i"}, set(POINTERS.split())
     problems, warnings = [], []
+    last_key = None                                                     # the key slide before
     if title is None:
         problems.append("no-title the file needs a `# ` line with the title of the presentation, above the first slide")
     if not slides:
@@ -143,6 +178,13 @@ def main(argv=None) -> int:
             warnings.append(f"{at} label-title \"{s['title']}\" names a topic: write the claim of the slide as its title")
         if s["items"] > MAX_ITEMS:
             warnings.append(f"{at} long-list {s['items']} items; {MAX_ITEMS} read at a look")
+        first = WORD.findall(s["title"].lower())[:1]
+        if first and first[0] in POINT:
+            warnings.append(f"{at} pointer-title \"{s['title']}\" opens with \"{first[0]}\": a reader who sees this slide alone cannot tell what it points at. Name the thing")
+        if s["key"] and last_key and not tie(s, last_key, NO_TIE, slides):
+            warnings.append(f"{at} key-no-link \"{s['title']}\" takes up nothing that key slide {last_key['n']} showed, and a chat shows the key slides alone. "
+                            f"Mark as key a slide that follows from key slide {last_key['n']}, or name in the title a thing that slide showed, if the text ties the two")
+        last_key = s if s["key"] else last_key
         if source:
             words, numbers = tokens(" ".join(s["said"]))
             for n in sorted(numbers - source[1]):

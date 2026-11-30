@@ -149,5 +149,105 @@ class SlideCheck(unittest.TestCase):
         self.assertEqual(code, 0, out)
 
 
+def deck(*slides):
+    """A file of slides from (title, line of the body, extra lines) for each slide."""
+    out = "# The guard and the checks\n"
+    for title, body, *more in slides:
+        out += f"\n## {title}\n\n{body}\n\nTakeaway: One run showed it.\n" + "".join(m + "\n" for m in more)
+    return out
+
+
+class TheTieBetweenKeySlides(unittest.TestCase):
+    """The title of a key slide takes up a thing the key slide before it showed. No text here: no origin check."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def check(self, slides):
+        (self.dir / "slides.md").write_text(slides)
+        return run(C, "slides.md", cwd=self.dir)
+
+    def test_a_key_slide_that_takes_up_nothing_from_the_key_slide_before_is_a_warning(self):
+        code, out = self.check(deck(("The guard made every check pass", "After it all 8 pass.", "Key: yes"),
+                                    ("A bad header never registers", "It is refused.", "Key: yes")))
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN slide 2 key-no-link", out)
+        self.assertIn("key slide 1", out)
+        self.assertIn("warnings=1", out)
+
+    def test_a_key_slide_that_takes_up_a_word_of_the_key_slide_before_is_clean(self):
+        code, out = self.check(deck(("The guard made every check pass", "After it all 8 pass.", "Key: yes"),
+                                    ("The guard now runs first", "It reads the header.", "Key: yes")))
+        self.assertIn("warnings=0", out)
+
+    def test_slides_that_are_not_key_get_no_such_warning(self):
+        code, out = self.check(deck(("The guard made every check pass", "After it all 8 pass."),
+                                    ("A bad header never registers", "It is refused.")))
+        self.assertIn("warnings=0", out)
+
+    def test_the_key_slides_are_a_series_of_their_own(self):
+        code, out = self.check(deck(("The guard made every check pass", "After it all 8 pass.", "Key: yes"),
+                                    ("The guard reads the header first", "It is short."),
+                                    ("A bad header never registers", "It is refused.", "Key: yes")))
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN slide 3 key-no-link", out)
+        self.assertIn("key slide 1", out)
+        self.assertIn("warnings=1", out)
+
+    def test_the_word_may_stand_in_the_body_of_the_key_slide_before(self):
+        code, out = self.check(deck(("The guard made every check pass", "A bad header is refused.", "Key: yes"),
+                                    ("A header is read before the file", "It is short.", "Key: yes")))
+        self.assertNotIn("key-no-link", out)
+
+    def test_a_longer_form_of_a_word_still_ties(self):
+        code, out = self.check(deck(("An interrupted node runs again", "It runs twice.", "Key: yes"),
+                                    ("An answer to the interrupt comes back", "It is a value.", "Key: yes")))
+        self.assertNotIn("key-no-link", out)
+
+    def test_a_small_word_ties_nothing(self):
+        code, out = self.check(deck(("Not every check passed after the first run", "Three failed.", "Key: yes"),
+                                    ("Not every header is read first", "Some are skipped.", "Key: yes")))
+        self.assertIn("WARN slide 2 key-no-link", out)
+
+    def test_the_speaker_notes_tie_nothing(self):
+        code, out = self.check(deck(("The guard made every check pass", "After it all 8 pass.", "Key: yes", "Notes: The header is read first."),
+                                    ("A bad header never registers", "It is refused.", "Key: yes")))
+        self.assertIn("WARN slide 2 key-no-link", out)
+
+    def test_a_word_that_most_slides_hold_ties_nothing(self):
+        slides = [("The guard made every check pass", "After it all 8 pass.", "Key: yes"),
+                  ("The guard reads the header first", "It is short."),
+                  ("The guard refuses a bad header", "It never registers."),
+                  ("The guard keeps a log", "One line for each file."),
+                  ("The guard is slow on a large file", "It reads every byte.", "Key: yes")]
+        code, out = self.check(deck(*slides))
+        self.assertIn("WARN slide 5 key-no-link", out)                  # "guard" is on all five slides
+        slides[4] = ("The guard is slow on a large file, though every check passes", "It reads every byte.", "Key: yes")
+        code, out = self.check(deck(*slides))
+        self.assertNotIn("key-no-link", out)                            # "check" and "pass" are on the first slide alone
+
+    def test_in_a_deck_of_under_five_slides_every_word_counts(self):
+        code, out = self.check(deck(("The guard made every check pass", "After it all 8 pass.", "Key: yes"),
+                                    ("The guard reads the header first", "It is short."),
+                                    ("The guard is slow on a large file", "It reads every byte.", "Key: yes")))
+        self.assertNotIn("key-no-link", out)
+
+    def test_a_title_that_opens_with_a_pointing_word_is_a_warning(self):
+        for first in ("It", "This", "Also,", "But"):
+            code, out = self.check(deck(("The guard made every check pass", "After it all 8 pass."),
+                                        (f"{first} the guard runs first", "It reads the header.")))
+            self.assertEqual(code, 0, out)
+            self.assertIn("WARN slide 2 pointer-title", out, first)
+
+    def test_a_pointing_word_inside_a_title_is_no_warning(self):
+        code, out = self.check(deck(("The guard made every check pass", "After it all 8 pass."),
+                                    ("The guard runs first, and it reads the header", "It is short.")))
+        self.assertNotIn("pointer-title", out)
+
+
 if __name__ == "__main__":
     unittest.main()
