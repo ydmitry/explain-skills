@@ -40,7 +40,7 @@ Asked for, in the user's words: <the request, copied>
 Read to the end, then follow: <the path of the SKILL.md of each step you hand over>
 Write from all of these: <the path of every source: the keep-sources folder, the files, the notes. A folder stands for all its files>
 Write to: <path>
-Reply with the path and the last line the step's check printed.
+Reply with the path, the last line the step's check printed, and each kind of fact the sources hold that the text leaves out, with the reason.
 ```
 
 What only this chat holds goes into a notes file first, and that file is one of the sources. The steps you keep run on the text as it comes back.
