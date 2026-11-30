@@ -13,7 +13,7 @@ A slide is seen for a few seconds, often alone: on a screen while someone talks,
 
 | Part | What it is |
 |---|---|
-| Number | its place in the series, `n / N`. The presentation adds it |
+| Place | its place in the series. The presentation shows it as a line of progress |
 | Title | the claim of the slide, as a sentence |
 | Body | one figure, or a few lines, a short list or a small table |
 | Takeaway | one line that works for a reader who sees only this slide |
