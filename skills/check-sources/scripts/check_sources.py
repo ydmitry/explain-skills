@@ -16,7 +16,7 @@
            four words or more. Each is looked up in the sources letter for letter. NEAR: most of its words
            stand there in one run, so it was retyped. NOT FOUND: no source holds it. Exit 1 when either is listed.
            It also lists each picture of the text (a drawn .svg aside) that is not a picture saved in FOLDER:
-           a line PICTURE, which does not block, and `pictures=N saved=M`.
+           a line PICTURE, which does not block, and a line that says how many pictures the text shows and how many are saved.
 
 FOLDER is a keep-sources folder (ledger.jsonl and snapshots/). FILE is anything else the text was written
 from: a transcript, notes, a diff, data.
@@ -261,7 +261,7 @@ def brief(a) -> int:
     out.write_text(body)
     for line in problems:
         print("STALE " + line)
-    print(f"sources={len(files)} rows={len(rows)} numbers_to_check={len(cands)}")
+    print(f"{plural(len(files), 'source')}, {plural(len(rows), 'row')}, {plural(len(cands), 'number')} to check.")
     print(f"brief: {out}")
     return 0
 
@@ -315,7 +315,10 @@ def quotes(a) -> int:
     if not closed:
         print("WARNING the reply has no `checked:` line; it may be cut short")
     total = sum(b["kind"] == "contradicted" for b in found)
-    print(f"contradicted={total} counted={counted} no_source={len(found) - total}")
+    more = ([f"{total - counted} reported but not counted"] if total > counted else []) \
+        + ([f"{plural(len(found) - total, 'statement')} with no source"] if len(found) > total else [])
+    head = f"FIX: {plural(counted, 'contradiction')} count{'s' if counted == 1 else ''}" if counted else "OK: no contradiction counts"
+    print("; ".join([head] + more) + ".")
     return 1 if counted else 0
 
 
@@ -325,7 +328,7 @@ def only_numbers(a) -> int:
     cands = candidates(text, [p.read_text(errors="replace") for p in files])
     for i, new, line in cands:
         print(f"line {i}: {', '.join(new)} | {line[:100]}")
-    print(f"to_check={len(cands)}")
+    print(f"{plural(len(cands), 'line')} with a number to check.")
     return 0
 
 
@@ -413,7 +416,7 @@ def shown(a) -> int:
             print(f"PICTURE line {i}: {target} | not a saved source: a reader takes a picture as proof, so save it with "
                   "keep-sources (`snap --image`, with where and when it was taken), or take it out")
     if pics:
-        print(f"pictures={len(pics)} saved={saved}")
+        print(f"{plural(len(pics), 'picture')}, {saved} saved as a source.")
     source = norm("\n".join(p.read_text(errors="replace") for p in files))
     count = {"found": 0, "near": 0, "not found": 0}
     for i, q in quoted(text):
@@ -423,8 +426,18 @@ def shown(a) -> int:
             print(f'NEAR line {i}: "{q}" | most of these words stand in a source, not all: copy the quote letter for letter')
         elif got == "not found":
             print(f'NOT FOUND line {i}: "{q}" | no source holds these words: quote the source, or drop the quotation marks if the words are yours')
-    print(f"shown={sum(count.values())} found={count['found']} near={count['near']} not_found={count['not found']}")
+    print(last_line(count["near"] + count["not found"], f"{plural(sum(count.values()), 'quote')}, {count['found']} found in the sources"))
     return 1 if count["near"] or count["not found"] else 0
+
+
+def plural(n: int, one: str, many: str = "") -> str:
+    return f"{n:,} {one if n == 1 else many or one + 's'}"
+
+
+def last_line(problems: int, checked: str, warnings: int = 0) -> str:
+    """The last line, in words: OK or FIX first, then what was looked at."""
+    warn = f", {plural(warnings, 'warning')}" if warnings else ""
+    return f"{'FIX: ' + plural(problems, 'problem') if problems else 'OK: nothing to fix'}{warn}. Checked: {checked}."
 
 
 def main(argv=None) -> int:

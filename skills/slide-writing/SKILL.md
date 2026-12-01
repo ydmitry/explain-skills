@@ -91,7 +91,7 @@ The user may change the pick before any picture is made. Say in your report whic
 
 ## Check
 
-`python3 ${CLAUDE_SKILL_DIR}/scripts/slide_check.py slides.md TEXT` until it prints `problems=0`. `TEXT` is the text the slides were made from.
+`python3 ${CLAUDE_SKILL_DIR}/scripts/slide_check.py slides.md TEXT` until its last line starts with `OK`. `TEXT` is the text the slides were made from.
 
 It lists a slide with no takeaway, with two figures or with too many words, and **a word or a number on a slide that the text does not hold.** Small words that carry no fact, such as "the", "is" and "they", are not looked up; "not", "no" and "all" are. For a word it lists, say it in the text's words. If the slide needs it, the text is missing it: add it there first, where it is checked with the rest.
 
@@ -109,13 +109,13 @@ For `key-no-link` a word counts in its longer forms too (`interrupt`, `interrupt
 
 **Do not bend a title to clear `key-no-link`.** Mark another slide as key, or leave the line and say why in your report.
 
-Without `TEXT` the check cannot compare, and prints `source=no`. Say so in your report.
+Without `TEXT` the check cannot compare, and its last line says `with no text to compare`. Say so in your report.
 
 The numbers 40, 14, 20, five and six in ten are house style, chosen so that a script can count them. No study tests them.
 
 ## What a clean check does not show
 
-`problems=0` shows the form and where the words came from. **It does not show that the slides carry the text's point,** or that the order argues it. Read the titles alone, in order: they should tell the story.
+A last line that starts with `OK` shows the form and where the words came from. **It does not show that the slides carry the text's point,** or that the order argues it. Read the titles alone, in order: they should tell the story.
 
 A shared word is the least a tie needs. Two titles can share one and tell no story, and a key slide can continue the one before it with no word in common. Whether one slide continues another, only a reader can tell.
 

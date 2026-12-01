@@ -62,7 +62,7 @@ For each tell, `${CLAUDE_SKILL_DIR}/references/keep-cases.md` gives one edit and
 2. **List the known tells:** `python3 ${CLAUDE_SKILL_DIR}/scripts/prose_check.py scan FILE`. It finds words, not slop: a listed line may be fine.
 3. **Read the whole text once** for what the scan cannot see: threes, closers that repeat, a paragraph that says nothing new.
 4. **Rewrite sentence by sentence.** State the point directly. Swapping a listed word for its synonym leaves the same empty sentence.
-5. **Check the limits:** `python3 ${CLAUDE_SKILL_DIR}/scripts/prose_check.py check FILE` until it prints `errors=0`. It compares with the copy: same headings, lists, tables, bold and code, every number, code name and link kept, none added. When a number stood only in a sentence that had to go, pass `--gone "3"`.
+5. **Check the limits:** `python3 ${CLAUDE_SKILL_DIR}/scripts/prose_check.py check FILE` until its last line starts with `OK`. It compares with the copy: same headings, lists, tables, bold and code, every number, code name and link kept, none added. When a number stood only in a sentence that had to go, pass `--gone "3"`.
 6. **Read the rewrite against the copy for meaning.** The check cannot see a lost "not", "only if" or "may", or an opinion that lost its owner. What to compare is in the last section of `${CLAUDE_SKILL_DIR}/references/keep-cases.md`.
 7. **Scan again.** A line still listed stays only for a reason under "When to leave it".
 

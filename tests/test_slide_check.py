@@ -48,14 +48,13 @@ class SlideCheck(unittest.TestCase):
     def test_clean_slides_pass(self):
         code, out = self.check(SLIDES)
         self.assertEqual(code, 0, out)
-        self.assertIn("slides=2 key=1", out)
-        self.assertIn("source=yes", out)
-        self.assertTrue(out.strip().endswith("problems=0"), out)
+        self.assertEqual(out.strip().split("\n")[-1], "OK: nothing to fix. Checked: 2 slides (1 key), against the text.")
+        self.assertNotRegex(out, r"\b[a-z_]+=\w")
 
     def test_without_the_text_the_origin_is_not_checked_and_it_says_so(self):
         code, out = self.check(SLIDES.replace("3 of 8", "5 of 9"), text=False)
         self.assertEqual(code, 0, out)
-        self.assertIn("source=no", out)
+        self.assertTrue(out.strip().endswith("Checked: 2 slides (1 key), with no text to compare."), out)
 
     def test_a_slide_with_no_takeaway_is_a_problem(self):
         code, out = self.check(SLIDES.replace("Takeaway: A bad header never registers.\n", ""))
@@ -114,13 +113,13 @@ class SlideCheck(unittest.TestCase):
         code, out = self.check(SLIDES.replace("## The guard now runs first", "## The guard"))
         self.assertEqual(code, 0, out)
         self.assertIn("WARN slide 2 label-title", out)
-        self.assertIn("warnings=1", out)
+        self.assertIn("OK: nothing to fix, 1 warning. Checked:", out)
 
     def test_more_than_five_key_slides_is_a_warning(self):
         one = "\n## The guard now runs first\n\nA bad header never registers.\n\nTakeaway: A bad header never registers.\nKey: yes\n"
         code, out = self.check(SLIDES + one * 5)
         self.assertEqual(code, 0, out)
-        self.assertIn("slides=7 key=6", out)
+        self.assertIn("Checked: 7 slides (6 key)", out)
         self.assertIn("WARN many-key-slides 6", out)
 
     def test_a_file_with_no_title_or_no_slide_is_a_problem(self):
@@ -128,12 +127,13 @@ class SlideCheck(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("PROBLEM no-title", out)
         self.assertIn("PROBLEM no-slides", out)
+        self.assertIn("FIX: 2 problems. Checked: 0 slides", out)
 
     def test_a_heading_inside_a_code_fence_is_no_slide(self):
         fenced = SLIDES.replace("A bad header never registers.\n\nTakeaway", "```\n## header\n```\n\nTakeaway")
         code, out = self.check(fenced)
         self.assertEqual(code, 0, out)
-        self.assertIn("slides=2", out)
+        self.assertIn("Checked: 2 slides", out)
 
     def test_code_in_a_fence_is_not_counted_as_words_of_the_slide(self):
         fenced = SLIDES.replace("A bad header never registers.\n\nTakeaway", "```\n" + "guard --strict\n" * 30 + "```\n\nTakeaway")
@@ -177,17 +177,17 @@ class TheTieBetweenKeySlides(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("WARN slide 2 key-no-link", out)
         self.assertIn("key slide 1", out)
-        self.assertIn("warnings=1", out)
+        self.assertIn("1 warning.", out)
 
     def test_a_key_slide_that_takes_up_a_word_of_the_key_slide_before_is_clean(self):
         code, out = self.check(deck(("The guard made every check pass", "After it all 8 pass.", "Key: yes"),
                                     ("The guard now runs first", "It reads the header.", "Key: yes")))
-        self.assertIn("warnings=0", out)
+        self.assertNotIn("warning", out.splitlines()[-1])
 
     def test_slides_that_are_not_key_get_no_such_warning(self):
         code, out = self.check(deck(("The guard made every check pass", "After it all 8 pass."),
                                     ("A bad header never registers", "It is refused.")))
-        self.assertIn("warnings=0", out)
+        self.assertNotIn("warning", out.splitlines()[-1])
 
     def test_the_key_slides_are_a_series_of_their_own(self):
         code, out = self.check(deck(("The guard made every check pass", "After it all 8 pass.", "Key: yes"),
@@ -196,7 +196,7 @@ class TheTieBetweenKeySlides(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("WARN slide 3 key-no-link", out)
         self.assertIn("key slide 1", out)
-        self.assertIn("warnings=1", out)
+        self.assertIn("1 warning.", out)
 
     def test_the_word_may_stand_in_the_body_of_the_key_slide_before(self):
         code, out = self.check(deck(("The guard made every check pass", "A bad header is refused.", "Key: yes"),

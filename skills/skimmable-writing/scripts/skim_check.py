@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Check that a Markdown write-up is easy to skim: python3 skim_check.py FILE [--skim]
 
-Prints one line per problem and `problems=N`. Exit 0 when there are none.
+Prints one line per problem. The last line starts with `OK` when there is nothing to fix and with `FIX` and the
+number of problems otherwise, then says what was checked. Exit 0 when there are none.
 A line that starts NOTE is a count and not a problem: it says how many
 headings open with the same word, or how long a run of bullets is.
 --skim prints what a skimming eye sees: the headings, the bold text, each
@@ -60,13 +61,23 @@ def same_opening(headings: list):
     return n, len(firsts), next(w for w in firsts if w.lower() == word)
 
 
+def plural(n: int, one: str, many: str = "") -> str:
+    return f"{n:,} {one if n == 1 else many or one + 's'}"
+
+
+def result(problems: int, checked: str, warnings: int = 0) -> str:
+    """The last line, in words: OK or FIX first, then what was looked at."""
+    warn = f", {plural(warnings, 'warning')}" if warnings else ""
+    return f"{'FIX: ' + plural(problems, 'problem') if problems else 'OK: nothing to fix'}{warn}. Checked: {checked}."
+
+
 def main() -> int:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     text = open(args[0]).read()
     # a block of settings between two --- lines at the top is not text for a reader
     text = re.sub(r"\A---\n.*?\n---\n", "", text, count=1, flags=re.S)
     sections = split_sections(text)
-    problems, notes, skim = [], [], []
+    problems, notes, skim, total = [], [], [], 0
     same = same_opening([sec.split("\n")[0] for sec in sections if sec.startswith("#")])
     for sec in sections:
         lines = sec.split("\n")
@@ -75,6 +86,7 @@ def main() -> int:
         name = head.lstrip("# ")[:50]
         skim.append("\n" + head)
         words = len(" ".join(body).split())
+        total += words
         bold = " ".join(re.findall(r"\*\*(.+?)\*\*", " ".join(body)))
         # a label that opens a paragraph or a list item is not emphasis: leave it out of the bold share
         emphasis = " ".join(re.findall(r"\*\*(.+?)\*\*", " ".join(re.sub(r"^\s*(?:[-*]|\d+\.)?\s*\*\*.+?\*\*", "", l) for l in body)))
@@ -118,7 +130,7 @@ def main() -> int:
         print("NOTE " + n)
     if same:
         print(f'NOTE {same[0]} of {same[1]} headings open with "{same[2]}"; let each open with what its section holds')
-    print(f"problems={len(problems)}")
+    print(result(len(problems), f"{plural(len(sections), 'section')}, {plural(total, 'word')}"))
     return 1 if problems else 0
 
 

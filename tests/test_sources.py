@@ -158,16 +158,18 @@ class ListDropCheck(Case):
     def test_list_shows_the_rows_and_drop_hides_one(self):
         code, out = self.sh("list", self.folder)
         self.assertIn("s01", out)
-        self.assertIn("rows=2", out)
+        self.assertEqual(out.strip().split("\n")[-1], "2 rows.")
         self.assertEqual(self.sh("drop", self.folder, "s01", "--why", "the config was edited")[0], 0)
         code, out = self.sh("list", self.folder)
         self.assertNotIn("s01", out)
-        self.assertIn("rows=1 dropped=1", out)
+        self.assertEqual(out.strip().split("\n")[-1], "1 row, 1 dropped.")
         self.assertIn("the config was edited", self.sh("list", self.folder, "--all")[1])
         self.assertEqual(self.sh("drop", self.folder, "s09", "--why", "x")[0], 1)
 
     def test_check_passes_and_follows_a_quote_that_moved(self):
-        self.assertEqual(self.sh("check", self.folder)[0], 0)
+        code, out = self.sh("check", self.folder)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.strip().split("\n")[-1], "OK: nothing to fix. Checked: 2 rows.")
         (self.work / "config.py").write_text("# new first line\n" + CONFIG)
         code, out = self.sh("check", self.folder)
         self.assertEqual(code, 0, out)
@@ -179,7 +181,8 @@ class ListDropCheck(Case):
         code, out = self.sh("check", self.folder)
         self.assertEqual(code, 1)
         self.assertIn("ERROR s01", out)
-        self.assertIn("errors=1", out)
+        self.assertEqual(out.strip().split("\n")[-1], "FIX: 1 problem. Checked: 2 rows.")
+        self.assertNotRegex(out, r"\b[a-z_]+=\d")
         self.sh("drop", self.folder, "s01", "--why", "the limit was raised")
         self.assertEqual(self.sh("check", self.folder)[0], 0)
 
@@ -188,7 +191,7 @@ class ListDropCheck(Case):
         code, out = self.sh("check", self.folder)
         self.assertEqual(code, 1, out)
         self.assertIn("ERROR s01: the quote is no longer in", out)
-        self.assertIn("errors=1", out)
+        self.assertIn("FIX: 1 problem.", out)
 
     def test_check_refuses_a_number_that_neither_the_quote_nor_the_calc_holds(self):
         rows = self.rows()
@@ -257,13 +260,13 @@ class Pictures(Case):
         code, out = self.sh("list", self.folder)
         self.assertEqual(code, 0, out)
         self.assertIn("picture  snapshots/errors-1405.png  the errors dashboard on staging, 2026-11-28 14:05", out)
-        self.assertIn("pictures=1", out)
+        self.assertTrue(out.strip().endswith("1 picture."), out)
 
     def test_check_passes_a_folder_of_pictures_and_catches_a_changed_one(self):
         self.snap()
         code, out = self.sh("check", self.folder)
         self.assertEqual(code, 0, out)
-        self.assertIn("errors=0", out)
+        self.assertIn("OK: nothing to fix. Checked: 0 rows, 1 picture.", out)
         (self.folder / "snapshots" / "errors-1405.png").write_bytes(b"edited")
         code, out = self.sh("check", self.folder)
         self.assertEqual(code, 1, out)

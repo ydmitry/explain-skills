@@ -15,12 +15,12 @@ One command for a text someone will rely on: a report, findings, a write-up, a R
 
 | Step | When | Skill | Done when |
 |---|---|---|---|
-| 1 | While the work runs | `keep-sources` | `sources.py check` prints `errors=0` |
-| 2 | Writing | `skimmable-writing`, and `draw-figures` for which claims get a `Figure:` line | `skim_check.py` prints `problems=0` |
-| 3 | After writing | `deslop-prose` | `prose_check.py check` prints `errors=0`, and the check of step 2 still prints `problems=0` |
-| 4 | Before showing | `check-sources` and `cold-read`: two fresh readers of the same final text | the last line of `check_sources.py quotes` shows `counted=0`, and none of the four conditions of `cold-read` holds |
-| 5 | After the readers, when the text has a `Figure:` line | `draw-figures` | `figures.py check` prints `problems=0`, and each picture was looked at |
-| 6 | Last, only when a page is asked for | `render-page` | `page_check.py` prints `problems=0` |
+| 1 | While the work runs | `keep-sources` | the last line of `sources.py check` starts with `OK` |
+| 2 | Writing | `skimmable-writing`, and `draw-figures` for which claims get a `Figure:` line | the last line of `skim_check.py` starts with `OK` |
+| 3 | After writing | `deslop-prose` | the last line of `prose_check.py check` starts with `OK`, and so does that of the check of step 2 |
+| 4 | Before showing | `check-sources` and `cold-read`: two fresh readers of the same final text | the last line of `check_sources.py quotes` starts with `OK`, and none of the four conditions of `cold-read` holds |
+| 5 | After the readers, when the text has a `Figure:` line | `draw-figures` | the last line of `figures.py check` starts with `OK`, and each picture was looked at |
+| 6 | Last, only when a page is asked for | `render-page` | the last line of `page_check.py` starts with `OK` |
 
 **One command runs the checks of steps 1 to 3:** `python3 ${CLAUDE_SKILL_DIR}/scripts/explain_check.py TEXT --sources FOLDER`. It prints what each check lists and a last line that starts `OK` or `FIX`. Run it after the sentence pass, fix what it lists, and run it again until that line starts `OK`. Leave `--sources` out when there is no folder.
 
