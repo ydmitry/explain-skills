@@ -75,6 +75,9 @@ Figure: Before the guard 60% of the runs were covered, after it 95%.
 
 1. **`FIGS marks TEXT`** lists the marks and the file each one gets: `figures/<name of the text>/fig-1.svg` beside the text, numbered in the order of the marks.
 2. **`FIGS brief TEXT`** writes `brief.md` into that folder, with a block for each mark. Fill each block: the shape, the data, what must and must not be shown.
+
+**If you run on a Haiku model and can start a subagent, a subagent on Sonnet does steps 3 and 4.** Read `references/figure-agent.md` in place of the drawing references and follow its section 2 from step 2; its steps 5 to 7 are steps 5 to 7 here.
+
 3. **Read before the first `<svg>`:** `references/svg-figures.md` down to its ON DEMAND heading, then `references/svg-color.md` and `references/svg-geometry.md` as their headers say, and the section of `references/svg-shapes.md` that the table in `svg-figures.md` names for the shape. For a shape with no section there, the geometry file is the recipe.
 4. **Draw each figure as its own file,** from the skeleton in `svg-figures.md`.
 5. **`FIGS check TEXT`** until its last line starts with `OK`. `references/svg-repair.md` has the fix for each finding. Fix a line that starts `WARN` too, or say why it stays.
@@ -119,7 +122,11 @@ Without the `playwright` package the check measures nothing and says so. Then sa
 
 ## One agent draws them all
 
-**With four or more figures, one subagent can draw them all from the brief** while you go on with other work. `references/figure-agent.md` has its prompt and what it returns. The brief is then the whole hand-over, so fill it for a reader who has not seen the chat.
+**On a Haiku model the drawing goes to one subagent on Sonnet, however few the figures are.** You keep the marks, the brief, the check and the placing. In a blind look at figures for the same claims, the reader picked the Sonnet figure alone for 25 of 37 claims and the Haiku figure alone for 10.
+
+**On any other model, with four or more figures, one subagent can draw them all from the brief** while you go on with other work.
+
+`references/figure-agent.md` has the prompt and what the subagent returns. The brief is then the whole hand-over, so fill it for a reader who has not seen the chat.
 
 ## A graph in a text that stays Markdown
 
