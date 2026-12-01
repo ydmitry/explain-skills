@@ -23,9 +23,9 @@ Steps 1 to 4 are those of `explain-well`: the text is written, cleaned and read 
 
 | Step | Skill | Done when |
 |---|---|---|
-| 5 | `slide-writing` makes `slides.md` beside the text | `slide_check.py slides.md TEXT` prints `problems=0` |
-| 6 | `draw-figures`, when a slide has a `Figure:` line | `figures.py check slides.md` prints `problems=0`, and each picture was looked at |
-| 7 | `render-presentation`, with `--png key` | `presentation_check.py` prints `problems=0`, and `present.py` printed `cards=N/N` |
+| 5 | `slide-writing` makes `slides.md` beside the text | the last line of `slide_check.py slides.md TEXT` starts with `OK` |
+| 6 | `draw-figures`, when a slide has a `Figure:` line | the last line of `figures.py check slides.md` starts with `OK`, and each picture was looked at |
+| 7 | `render-presentation`, with `--png key` | the last line of `presentation_check.py` starts with `OK`, and `present.py` said that all the cards were made |
 
 **A fix in steps 5 to 7 is made in the slides, never in the text.** When a slide needs a word or a number the text lacks, the text is missing it: that is a change of the text, so it goes back to step 4 for one more read by `check-sources`, within its two reads.
 

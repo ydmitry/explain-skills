@@ -63,11 +63,11 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/sources.py snap FOLDER errors-1405 --image /
 - **Write from the rows.** Before the text states a number, a date or a name, run `python3 ${CLAUDE_SKILL_DIR}/scripts/sources.py list FOLDER` and take it from there.
 - **After the context was summarised,** run `list` before anything else. The summary is a retelling; the rows are the record.
 - **When a fact turns out wrong, or its source changed,** run `drop FOLDER s04 --why "the config was edited"` and add the new row. A dropped row stays in the file.
-- **Before the text is handed over,** run `check FOLDER` until it prints `errors=0`. It looks every quote up again.
+- **Before the text is handed over,** run `check FOLDER` until its last line starts with `OK`. It looks every quote up again.
 
 ## What a clean check does not show
 
-`errors=0` means each quote stands in its source and no number crept into `says`. It does not show that `says` is **true to its quote,** that the source is right, or that the text states only facts that have a row. A second reader settles the first and the last: `check-sources`.
+A last line that starts with `OK` means each quote stands in its source and no number crept into `says`. It does not show that `says` is **true to its quote,** that the source is right, or that the text states only facts that have a row. A second reader settles the first and the last: `check-sources`.
 
 ## Private material
 

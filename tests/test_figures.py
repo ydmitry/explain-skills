@@ -68,18 +68,18 @@ class Marks(Folder):
         self.assertIn("line 5", out)
         self.assertIn("figures/text/fig-1.svg", out)
         self.assertIn(CLAIM, out)
-        self.assertEqual(self.last(out), "marks=1 drawn=0")
+        self.assertEqual(self.last(out), "1 mark, 0 drawn.")
 
     def test_a_figure_line_inside_a_code_fence_is_not_a_mark(self):
         self.text.write_text("# Title\n\n```\nFigure: This is an example of a mark.\n```\n")
         code, out = run(F, "marks", self.text)
-        self.assertEqual(self.last(out), "marks=0 drawn=0")
+        self.assertEqual(self.last(out), "0 marks, 0 drawn.")
 
     def test_marks_are_numbered_in_the_order_they_stand(self):
         self.text.write_text(TEXT + "\nFigure: A second claim stands lower in the text.\n")
         code, out = run(F, "marks", self.text)
         self.assertRegex(out, r"fig-2\s+line 9")
-        self.assertEqual(self.last(out), "marks=2 drawn=0")
+        self.assertEqual(self.last(out), "2 marks, 0 drawn.")
 
 
 class Brief(Folder):
@@ -112,8 +112,8 @@ class Check(Folder):
         self.draw()
         code, out = self.check()
         self.assertEqual(code, 0, out)
-        self.assertEqual(self.last(out), "problems=0")
-        self.assertIn("measured=no", out)
+        self.assertEqual(self.last(out), "OK: nothing to fix. Checked: 1 mark, sizes not measured.")
+        self.assertNotRegex(out, r"\b[a-z_]+=\w")
 
     def test_a_mark_with_no_file_is_a_problem(self):
         code, out = self.check()
@@ -280,7 +280,7 @@ class Check(Folder):
         self.text.write_text("# Title\n\nNo figure here.\n")
         code, out = self.check()
         self.assertEqual(code, 0, out)
-        self.assertEqual(self.last(out), "problems=0")
+        self.assertTrue(self.last(out).startswith("OK: nothing to fix"), out)
 
 
 class Place(Folder):
@@ -314,7 +314,7 @@ class Place(Folder):
         code, out = self.check()
         self.assertEqual(code, 0, out)
         code, out = run(F, "marks", self.text)
-        self.assertEqual(self.last(out), "marks=1 drawn=1")
+        self.assertEqual(self.last(out), "1 mark, 1 drawn.")
 
     def test_place_refuses_while_the_check_lists_problems(self):
         self.draw(GOOD.replace("var(--ok)", "#00ff00"))
@@ -388,7 +388,7 @@ class Measured(Folder):
     def test_two_labels_drawn_on_top_of_each_other_are_a_problem(self):
         self.draw(GOOD.replace('<text class="lbl" x="184" y="84">', '<text class="lbl" x="30" y="86">'))
         code, out = run(F, "check", self.text)
-        self.assertIn("measured=yes", out)
+        self.assertIn(", sizes measured.", out)
         self.assertIn("PROBLEM fig-1: text-collision", out)
         self.assertEqual(code, 1)
 
@@ -400,7 +400,7 @@ class Measured(Folder):
     def test_a_complete_figure_passes_when_measured(self):
         self.draw()
         code, out = run(F, "check", self.text)
-        self.assertIn("measured=yes", out)
+        self.assertIn(", sizes measured.", out)
         self.assertNotIn("PROBLEM", out)
         self.assertEqual(code, 0, out)
 
@@ -485,7 +485,7 @@ class RelativePaths(Folder):
     def test_the_check_measures_when_the_text_is_given_by_a_relative_path(self):
         self.draw()
         code, out = run(F, "check", "text.md", cwd=self.root)
-        self.assertIn("measured=yes", out)
+        self.assertIn(", sizes measured.", out)
         self.assertEqual(code, 0, out)
 
     def test_preview_writes_pictures_into_a_relative_folder(self):
@@ -499,7 +499,7 @@ class PhoneWidth(Folder):
         self.draw(GOOD.replace('viewBox="0 0 320 120"', 'viewBox="0 0 560 120"'))
         code, out = self.check()
         self.assertIn("WARN fig-1: wide-for-phone", out)
-        self.assertEqual(self.last(out), "problems=0")
+        self.assertTrue(self.last(out).startswith("OK: nothing to fix"), out)
         self.assertEqual(code, 0, out)
 
     def test_a_figure_400_wide_is_no_warning(self):
@@ -676,7 +676,7 @@ class SwimlaneRecipe(Folder):
     def test_the_recipe_as_it_stands_passes_with_its_arrows_checked(self):
         self.draw_recipe(self.recipe())
         code, out = run(F, "check", self.text)
-        self.assertIn("measured=yes", out)
+        self.assertIn(", sizes measured.", out)
         self.assertNotIn("manifest-", out)
         self.assertEqual(code, 0, out)
 

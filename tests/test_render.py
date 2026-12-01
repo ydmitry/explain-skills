@@ -133,7 +133,7 @@ class Render(Folder):
     def test_what_it_prints(self):
         code, out, html = self.render()
         self.assertIn(str(self.page), out)
-        self.assertEqual(self.last(out), "sections=2 figures=1")
+        self.assertEqual(self.last(out), "Page written: 2 sections, 1 figure.")
 
     def test_a_mermaid_block_is_refused(self):
         code, out, html = self.render("# T\n\n```mermaid\ngraph LR; a-->b\n```\n")
@@ -147,7 +147,7 @@ class Render(Folder):
         self.assertEqual(code, 1)
         self.assertIn("ERROR line 3", out)
         self.assertIn("ERROR line 5", out)
-        self.assertEqual(self.last(out), "errors=2")
+        self.assertEqual(self.last(out), "FIX: 2 problems. No page was written.")
 
     def test_an_angle_bracket_that_is_no_tag_is_shown(self):
         code, out, html = self.render("# T\n\nUse it when a < b and b > c.\n")
@@ -233,8 +233,8 @@ class PageCheck(Folder):
         self.render()
         code, out = self.check()
         self.assertEqual(code, 0, out)
-        self.assertEqual(self.last(out), "problems=0")
-        self.assertRegex(out, r"words=\d+")
+        self.assertRegex(self.last(out), r"^OK: nothing to fix\. Checked: \d+ words, sizes not measured\.$")
+        self.assertNotRegex(out, r"\b[a-z_]+=\w")
 
     def test_a_page_edited_by_hand_is_a_problem(self):
         self.render()
@@ -281,7 +281,7 @@ class PageCheck(Folder):
     def test_a_rendered_page_fits_a_phone(self):
         self.render()
         code, out = run(C, self.page, self.text)
-        self.assertIn("measured=yes", out)
+        self.assertIn(" words, sizes measured.", out)
         self.assertEqual(code, 0, out)
 
     @unittest.skipUnless(HAS_BROWSER, "the playwright package is not installed")
@@ -300,7 +300,7 @@ class RelativePaths(Folder):
     def test_the_page_check_measures_when_the_paths_are_relative(self):
         self.render()
         code, out = run(C, "text.html", "text.md", cwd=self.root)
-        self.assertIn("measured=yes", out)
+        self.assertIn(" words, sizes measured.", out)
         self.assertEqual(code, 0, out)
 
 
@@ -310,12 +310,11 @@ class PhoneWidth(Folder):
         self.render()
         code, out = run(C, self.page, self.text)
         self.assertIn("WARN figure-cut-off fig-1", out)
-        self.assertIn("warnings=1", out)
-        self.assertEqual(self.last(out), "problems=0")
+        self.assertTrue(self.last(out).startswith("OK: nothing to fix, 1 warning. Checked:"), out)
         self.assertEqual(code, 0, out)
 
     def test_a_figure_that_shows_whole_on_a_phone_is_no_warning(self):
         self.render()
         code, out = run(C, self.page, self.text)
         self.assertNotIn("figure-cut-off", out)
-        self.assertIn("warnings=0", out)
+        self.assertNotIn("warning", self.last(out))

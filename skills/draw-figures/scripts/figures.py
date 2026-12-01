@@ -4,12 +4,14 @@
 A line `Figure: <one sentence>` that stands as a paragraph of its own marks a figure. The Nth mark of TEXT is
 drawn as fig-N.svg in the figures folder: figures/<name of the text>/ beside the text, or DIR.
 
-  marks    list the marks and the file each one gets; last line `marks=N drawn=M`
+  marks    list the marks and the file each one gets; the last line says how many there are and how many are drawn
   brief    write brief.md into the figures folder, a block for each mark; fill it before drawing
   check    read the source of every figure and, when the playwright package is installed, measure the drawn
            boxes in a headless browser. One line per finding: PROBLEM blocks, WARN is fixed or its reason
-           given, NOTE is advice. Then `measured=yes|no`, `warnings=N` and, last, `problems=N`.
-           Exit 0 when problems=0. --no-measure skips the browser.
+           given, NOTE is advice. The last line starts with `OK` when there is nothing to fix and
+           with `FIX` and the number of problems otherwise, then says how many warnings there are
+           and whether the sizes were measured. Exit 0 when there is no problem. --no-measure
+           skips the browser.
   preview  write a picture of each figure for a light and a dark screen into --out DIR (a new folder of the
            system's temporary folder by default), and preview.html to open in a browser
   place    finish the files (the token block, width and height from the viewBox) and write an image line
@@ -153,7 +155,7 @@ def brief(a) -> int:
         if fid not in known:
             print(f"{fid}: the text has no such mark now; remove the block when the figure is gone")
     print(path)
-    print(f"blocks={len(marks)} new={new} updated={updated}")
+    print(f"{plural(len(marks), 'block')}: {new} new, {updated} updated.")
     return 0
 
 
@@ -612,9 +614,8 @@ def check(a) -> int:
                 tier, where, kind = TIERS.get(f.pop("tier", ""), "NOTE"), f.pop("svg", ""), f.pop("type", "")
                 found.append((tier, where, kind, json.dumps(f, ensure_ascii=False)))
     problems = show(found)
-    print(f"measured={'yes' if measured else 'no'}")
-    print(f"warnings={sum(tier == 'WARN' for tier, _, _, _ in found)}")
-    print(f"problems={problems}")
+    print(last_line(problems, f"{plural(len(marks), 'mark')}, sizes {'measured' if measured else 'not measured'}",
+                    sum(tier == 'WARN' for tier, _, _, _ in found)))
     return 1 if problems else 0
 
 
@@ -645,7 +646,7 @@ def preview(a) -> int:
     for p in paths:
         print(p)
     print(out / "preview.html")
-    print(f"pictures={len(paths)}")
+    print(f"{plural(len(paths), 'picture')} made.")
     return 0
 
 
@@ -664,8 +665,7 @@ def place(a) -> int:
     marks, found, drawn = source_check(a)
     problems = show(found)
     if problems:
-        print(f"problems={problems}")
-        print("nothing was placed: fix what the check lists first")
+        print(f"FIX: {plural(problems, 'problem')}. Nothing was placed: fix what the check lists first.")
         return 1
     lines = a.text.read_text().split("\n")
     for m in reversed(marks):
@@ -686,7 +686,7 @@ def place(a) -> int:
     a.text.write_text("\n".join(lines))
     for m in marks:
         print(f"{m['id']}: placed")
-    print(f"placed={len(marks)}")
+    print(f"{plural(len(marks), 'figure')} placed.")
     return 0
 
 
@@ -698,8 +698,18 @@ def list_marks(a) -> int:
         drawn += path.exists()
         where = Path(os.path.relpath(path, a.text.parent)).as_posix()
         print(f"{m['id']}  line {m['line']}  {where}  {'drawn' if path.exists() else 'not drawn'}  {m['claim']}")
-    print(f"marks={len(marks)} drawn={drawn}")
+    print(f"{plural(len(marks), 'mark')}, {drawn} drawn.")
     return 0
+
+
+def plural(n: int, one: str, many: str = "") -> str:
+    return f"{n:,} {one if n == 1 else many or one + 's'}"
+
+
+def last_line(problems: int, checked: str, warnings: int = 0) -> str:
+    """The last line, in words: OK or FIX first, then what was looked at."""
+    warn = f", {plural(warnings, 'warning')}" if warnings else ""
+    return f"{'FIX: ' + plural(problems, 'problem') if problems else 'OK: nothing to fix'}{warn}. Checked: {checked}."
 
 
 def main(argv=None) -> int:

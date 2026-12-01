@@ -21,7 +21,7 @@ A page is the text, shown: the same words in the same order, with its figures in
 `TEXT` is the Markdown file.
 
 1. **`python3 ${CLAUDE_SKILL_DIR}/scripts/render.py TEXT`** writes the page beside the text, with the same name and `.html`. `-o PAGE` writes it elsewhere. A text with no `# ` title needs `--title "..."`.
-2. **`python3 ${CLAUDE_SKILL_DIR}/scripts/page_check.py PAGE TEXT`** until it prints `problems=0`. Fix a line that starts `WARN` too, or say why it stays.
+2. **`python3 ${CLAUDE_SKILL_DIR}/scripts/page_check.py PAGE TEXT`** until its last line starts with `OK`. Fix a line that starts `WARN` too, or say why it stays.
 3. **Open the page** and look at it once, at a phone's width as well as a wide one, when you have a way to look.
 
 When the renderer prints `ERROR line N`, it wrote no page. Fix that line of the text: the message says how.
@@ -46,14 +46,14 @@ Headings, paragraphs, bold, italic, struck text, code, links, lists that nest, t
 
 ## What a clean check shows
 
-`problems=0` means four things:
+A last line that starts with `OK` means four things:
 
 - **The page is the render of the text as it is now.** Nobody edited it, and neither the text nor a figure changed since.
 - **The words a reader sees are the words of the text,** in order. The check reads them from the page and from the Markdown separately.
 - **The page asks the network for nothing,** and holds one figure for each mark.
 - **Measured in a headless browser:** nothing is wider than the screen at 320, 360 and 768 pixels, and no label of a figure is drawn under 9.5 pixels on a phone.
 
-The measured part needs the `playwright` package. Without it the check prints `measured=no`: say in your report that the page's width was not measured.
+The measured part needs the `playwright` package. Without it the last line says `sizes not measured`: say in your report that the page's width was not measured.
 
 **It does not show that the page looks right.** Step 3 does.
 
@@ -61,7 +61,7 @@ The measured part needs the `playwright` package. Without it the check prints `m
 
 **A figure is shown at the size it was drawn, never larger.** On a narrow screen it shrinks to four fifths of that size and then scrolls sideways inside its own frame, so its labels stay readable and the page itself never scrolls sideways.
 
-A figure about 400 units wide or less shows whole on a phone. **The check warns of a figure that is cut off on a 390 px screen:** a line `WARN figure-cut-off` and a count in `warnings=N`. Have it redrawn narrower with `draw-figures`, or say in your report that the page is not read on a phone.
+A figure about 400 units wide or less shows whole on a phone. **The check warns of a figure that is cut off on a 390 px screen:** a line `WARN figure-cut-off`, counted as a warning in the last line. Have it redrawn narrower with `draw-figures`, or say in your report that the page is not read on a phone.
 
 ## The look of the page
 

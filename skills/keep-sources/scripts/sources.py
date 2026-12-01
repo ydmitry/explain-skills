@@ -14,7 +14,7 @@
     drop  FOLDER ID --why TEXT
           Mark a row as no longer true or no longer needed. It stays in the file.
     check FOLDER
-          Look every quote up again. One line per problem, then errors=N.
+          Look every quote up again. One line per problem; the last line starts with OK or FIX.
 
 A row is refused when its quote is not in the source word for word, or when --says holds a number the
 quote does not hold (--calc "how it follows" records a number that comes by arithmetic or from words).
@@ -275,7 +275,7 @@ def show(a) -> int:
     shots = pictures(Path(a.folder))
     for name, e in shots.items():
         print(f"picture  snapshots/{name}  {e.get('origin')}  (saved {e.get('saved')})")
-    print(f"rows={live}" + (f" dropped={len(rows) - live}" if len(rows) != live else "") + (f" pictures={len(shots)}" if shots else ""))
+    print(plural(live, "row") + (f", {len(rows) - live} dropped" if len(rows) != live else "") + (f", {plural(len(shots), 'picture')}" if shots else "") + ".")
     return 0
 
 
@@ -296,7 +296,7 @@ def check(a) -> int:
     folder = Path(a.folder)
     if not (folder / "ledger.jsonl").exists() and not pictures(folder):
         print(f"ERROR no ledger in {folder}")
-        print("errors=1")
+        print("FIX: 1 problem. Checked: nothing, there is no ledger.")
         return 1
     rows, errors, seen = read_rows(folder), [], set()
     for r in rows:
@@ -332,9 +332,19 @@ def check(a) -> int:
             errors.append(f"{name}: the picture changed since it was saved; a snapshot is a record, save the new one under another name")
     for e in errors:
         print("ERROR " + e)
-    print(f"rows={sum(not r.get('dropped') for r in rows)}")
-    print(f"errors={len(errors)}")
+    shots = len(pictures(folder))
+    print(result(len(errors), plural(sum(not r.get('dropped') for r in rows), "row") + (f", {plural(shots, 'picture')}" if shots else "")))
     return 1 if errors else 0
+
+
+def plural(n: int, one: str, many: str = "") -> str:
+    return f"{n:,} {one if n == 1 else many or one + 's'}"
+
+
+def result(problems: int, checked: str, warnings: int = 0) -> str:
+    """The last line, in words: OK or FIX first, then what was looked at."""
+    warn = f", {plural(warnings, 'warning')}" if warnings else ""
+    return f"{'FIX: ' + plural(problems, 'problem') if problems else 'OK: nothing to fix'}{warn}. Checked: {checked}."
 
 
 def main(argv=None) -> int:

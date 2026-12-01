@@ -80,7 +80,7 @@ class Present(Folder):
         code, out = self.present()
         self.assertEqual(code, 0, out)
         self.assertIn("slides.html", out)
-        self.assertIn("slides=3 figures=1 key=2", out)
+        self.assertIn("Page written: 3 slides (2 key), 1 figure.", out)
 
     def test_each_slide_is_a_section_with_its_number_title_and_takeaway(self):
         self.present()
@@ -151,8 +151,7 @@ class Check(Folder):
         self.present()
         code, out = self.check("--no-measure")
         self.assertEqual(code, 0, out)
-        self.assertIn("measured=no", out)
-        self.assertTrue(out.strip().endswith("problems=0"), out)
+        self.assertRegex(out.strip().split("\n")[-1], r"^OK: nothing to fix\. Checked: \d+ words, sizes not measured\.$")
 
     def test_an_edited_page_is_a_problem(self):
         self.present()
@@ -174,7 +173,7 @@ class Check(Folder):
         self.present()
         code, out = self.check()
         self.assertEqual(code, 0, out)
-        self.assertIn("measured=yes", out)
+        self.assertIn(" words, sizes measured.", out)
 
     @unittest.skipUnless(HAS_BROWSER, "needs the playwright package")
     def test_measured_a_slide_too_full_for_its_frame_is_a_problem(self):
@@ -196,7 +195,7 @@ class Cards(Folder):
     def test_png_key_writes_a_picture_of_each_key_slide_at_slacks_size_doubled(self):
         code, out = self.present("--png", "key")
         self.assertEqual(code, 0, out)
-        self.assertIn("cards=2/2", out)
+        self.assertIn("2 of 2 cards made.", out)
         cards = sorted(p.name for p in (self.dir / "cards" / "slides").iterdir())
         self.assertEqual(cards, ["card-1.png", "card-3.png"])
         self.assertEqual(self.size(self.dir / "cards" / "slides" / "card-1.png"), (2732, 2000))
@@ -209,7 +208,7 @@ class Cards(Folder):
     def test_png_all_writes_every_slide_and_not_the_title_slide(self):
         code, out = self.present("--png", "all")
         self.assertEqual(code, 0, out)
-        self.assertIn("cards=3/3", out)
+        self.assertIn("3 of 3 cards made.", out)
 
     def test_a_class_name_of_a_figure_is_never_hidden_by_the_pages_own_rules(self):
         fig = FIG.replace('<rect x="24"', '<rect class="bar notes count" x="24"')

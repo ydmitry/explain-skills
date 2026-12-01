@@ -5,7 +5,8 @@
     scan  FILE                     list the lines that hold a known tell of machine-written prose
     check FILE [--before OTHER] [--gone VALUE ...]
                                    compare the file with the copy: same headings, lists, tables, bold and code;
-                                   every number, code name and link kept; none added. Prints errors=N.
+                                   every number, code name and link kept; none added. The last line
+                                   starts with OK, or with FIX and the number of problems.
 
 scan is a finder, not a grade: a listed line may be fine, and it cannot see forced threes, closers that repeat
 or a paragraph that says nothing. check exits 0 when there is nothing to fix. --gone VALUE accepts the loss of
@@ -220,7 +221,7 @@ def scan(a) -> int:
     for i, name, said, place in hits:
         print(f"LINE {i} [{name}] \"{said}\": ...{place}...")
     rate = f"{1000 * dashes / words:.1f}" if words else "0"
-    print(f"found={len(hits)} in {len({h[0] for h in hits})} lines; dashes={dashes} ({rate} per 1,000 words)")
+    print(f"Found {plural(len(hits), 'known tell')} in {plural(len({h[0] for h in hits}), 'line')}, and {plural(dashes, 'dash', 'dashes')} ({rate} per 1,000 words).")
     print("A listed line may be fine. Forced threes, closers that repeat and empty paragraphs are not listed: read for them.")
     return 0
 
@@ -273,15 +274,25 @@ def check(a) -> int:
     before_path = Path(a.before).expanduser() if a.before else copy_path(path)
     if not before_path.exists():
         print(f"no copy from before the rewrite ({before_path}); run `start FILE` first, or give --before OTHER")
-        print("errors=1")
+        print("FIX: 1 problem. Checked: nothing, the copy is missing.")
         return 1
     errors, notes = compare(before_path.read_text(), path.read_text(), a.gone or [])
     for e in errors:
         print("ERROR " + e)
     for n in notes:
         print("NOTE " + n)
-    print(f"errors={len(errors)}")
+    print(result(len(errors), "the rewrite against the copy from before it"))
     return 1 if errors else 0
+
+
+def plural(n: int, one: str, many: str = "") -> str:
+    return f"{n:,} {one if n == 1 else many or one + 's'}"
+
+
+def result(problems: int, checked: str, warnings: int = 0) -> str:
+    """The last line, in words: OK or FIX first, then what was looked at."""
+    warn = f", {plural(warnings, 'warning')}" if warnings else ""
+    return f"{'FIX: ' + plural(problems, 'problem') if problems else 'OK: nothing to fix'}{warn}. Checked: {checked}."
 
 
 def main(argv=None) -> int:

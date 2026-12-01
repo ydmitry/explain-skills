@@ -13,8 +13,9 @@ words it adds are each slide's number and two switches.
 1366 by 1000 at twice the size, on a light ground, with no slide number. A picture of a slide with a
 figure leaves the takeaway out and prints it as `card-N takeaway: ...`. It needs the playwright package.
 
-Prints the page's path and `slides=N figures=M key=K`, then `cards=made/asked` when --png is given.
-`ERROR line N: ...` lines and `errors=N` (exit 1) when it wrote no page.
+Prints the page's path and a line such as `Page written: 9 slides (4 key), 2 figures.`, then how many cards were
+made when --png is given. `ERROR line N: ...` lines and a last line that starts with `FIX` (exit 1) when it wrote
+no page.
 """
 import argparse
 import html
@@ -183,12 +184,12 @@ def main(argv=None) -> int:
     if deck.errors:
         for line, what in sorted(deck.errors):
             print(f"ERROR line {line}: {what}")
-        print(f"errors={len(deck.errors)}")
+        print(f"FIX: {render.plural(len(deck.errors), 'problem')}. No page was written.")
         return 1
     target = a.out or a.slides.with_suffix(".html")
     target.write_text(page)
     print(target)
-    print(f"slides={len(slides)} figures={deck.nfig} key={sum(s['key'] for s in slides)}")
+    print(f"Page written: {render.plural(len(slides), 'slide')} ({sum(s['key'] for s in slides)} key), {render.plural(deck.nfig, 'figure')}.")
     if not a.png:
         return 0
     made, why = cards(target, numbers, target.parent / "cards" / a.slides.stem)
@@ -200,7 +201,7 @@ def main(argv=None) -> int:
             print(f"{m.stem} takeaway: {render.plain(s['takeaways'][0][1])}")
     if why:
         print(f"ERROR the pictures were not made: {why}")
-    print(f"cards={len(made)}/{len(numbers)}")
+    print(f"{len(made)} of {render.plural(len(numbers), 'card')} made.")
     return 0 if len(made) == len(numbers) else 1
 
 

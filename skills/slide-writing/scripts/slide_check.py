@@ -5,8 +5,8 @@ SLIDES is a Markdown file: a `# ` title, then one `## ` heading for each slide. 
 starts `Takeaway:` is its takeaway, `Figure:` marks its figure, `Notes:` is for the speaker and `Key: yes`
 marks a key slide. TEXT is the text the slides were made from.
 
-One line per finding, then `slides=N key=K`, `source=yes|no`, `warnings=N` and, last, `problems=N`.
-Exit 0 when problems=0.
+One line per finding. The last line starts with `OK` when there is nothing to fix and with `FIX` and the number of
+problems otherwise, then says how many warnings there are and what was checked. Exit 0 when there is no problem.
 
   no-title, no-slides     the file has no `# ` title, or no `## ` slide
   no-takeaway             a slide has no `Takeaway:` line; two-takeaways: it has more than one
@@ -24,7 +24,7 @@ Exit 0 when problems=0.
                           and, in a file of 5 slides or more, a word that over 6 slides in 10 hold do not count
   WARN pointer-title      a title opens with a word that points at another slide (it, this, also, but)
 
-Without TEXT the two origin checks do not run and the output says `source=no`.
+Without TEXT the two origin checks do not run and the last line says `with no text to compare`.
 """
 import re
 import sys
@@ -137,6 +137,16 @@ def tie(slide: dict, before: dict, no_tie: set, slides: list) -> list:
     return [w for w in sorted(tokens(slide["title"])[0] - no_tie) if any(same_word(w, v) for v in was) and not common(w)]
 
 
+def plural(n: int, one: str, many: str = "") -> str:
+    return f"{n:,} {one if n == 1 else many or one + 's'}"
+
+
+def result(problems: int, checked: str, warnings: int = 0) -> str:
+    """The last line, in words: OK or FIX first, then what was looked at."""
+    warn = f", {plural(warnings, 'warning')}" if warnings else ""
+    return f"{'FIX: ' + plural(problems, 'problem') if problems else 'OK: nothing to fix'}{warn}. Checked: {checked}."
+
+
 def main(argv=None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or len(args) > 2 or args[0] in ("-h", "--help"):
@@ -202,10 +212,8 @@ def main(argv=None) -> int:
         print("PROBLEM " + p)
     for w in warnings:
         print("WARN " + w)
-    print(f"slides={len(slides)} key={keys}")
-    print(f"source={'yes' if source else 'no'}")
-    print(f"warnings={len(warnings)}")
-    print(f"problems={len(problems)}")
+    against = "against the text" if source else "with no text to compare"
+    print(result(len(problems), f"{plural(len(slides), 'slide')} ({keys} key), {against}", len(warnings)))
     return 1 if problems else 0
 
 

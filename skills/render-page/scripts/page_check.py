@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Check a page against the text it was rendered from: python3 page_check.py PAGE TEXT [--figures DIR]
 
-One line per problem, then `words=N`, `measured=yes|no` and, last, `problems=N`. Exit 0 when problems=0.
+One line per problem. The last line starts with `OK` when there is nothing to fix and with `FIX` and the number of
+problems otherwise, then says how many warnings there are, how many words were compared and whether the sizes were
+measured. Exit 0 when there is no problem.
 
   not-the-render  the page is not what render.py makes of the text now: the page was edited by hand, or
                   the text or a figure changed after it was rendered. Render again; never edit the page.
@@ -164,6 +166,16 @@ def measure(page_path: Path):
     return found, warned, ""
 
 
+def plural(n: int, one: str, many: str = "") -> str:
+    return f"{n:,} {one if n == 1 else many or one + 's'}"
+
+
+def result(problems: int, checked: str, warnings: int = 0) -> str:
+    """The last line, in words: OK or FIX first, then what was looked at."""
+    warn = f", {plural(warnings, 'warning')}" if warnings else ""
+    return f"{'FIX: ' + plural(problems, 'problem') if problems else 'OK: nothing to fix'}{warn}. Checked: {checked}."
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("page", type=Path)
@@ -205,10 +217,7 @@ def main(argv=None) -> int:
         print(f"PROBLEM {kind} {detail}")
     for kind, detail in warnings:
         print(f"WARN {kind} {detail}")
-    print(f"words={len(seen.words)}")
-    print(f"measured={'yes' if measured else 'no'}")
-    print(f"warnings={len(warnings)}")
-    print(f"problems={len(problems)}")
+    print(result(len(problems), f"{plural(len(seen.words), 'word')}, sizes {'measured' if measured else 'not measured'}", len(warnings)))
     return 1 if problems else 0
 
 
