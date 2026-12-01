@@ -134,6 +134,10 @@ Gate 1.5 below; the catalog above matches them to a fix.
 | `value-mismatch` | The drawing and its number disagree. Recompute the length, the dash or the count from the number (S0, "A mark that draws a number carries the number"); never change the `data-value` to fit the drawing. |
 | `value-not-in-text` | A `data-value` or `data-of` holds a number that stands in neither the text nor the brief: write the text's number. |
 | `values-not-marked`, `value-no-track`, `value-scale-unclear` (WARN) | Put `data-value` on each mark that draws a number, draw the whole as a track under a share, and give bars on one scale one thickness (S0). |
+| `no-hint` (WARN) | Nothing is marked as the hint. Find the part of the claim the plain shape leaves out (a never, an only-if, a limit, a plan beside what happened), draw the thing that shows it, and put `data-hint` on it with the words of the text. When the shape shows the whole claim, put `data-hint="none"` on the `<svg>` (S0, "The hint carries its words"). |
+| `hint-is-words` (WARN) | The mark stands on a `<text>` or on a group of words. Draw the thing (a crossed line, a gate, a second bar) and move the attribute to it. |
+| `hint-unnamed`, `hint-new-words` (WARN) | Write in `data-hint` the words of the text that the drawn thing shows, copied. |
+| `hint-unclear` (WARN) | `data-hint="none"` stands on the `<svg>` only, and only when nothing inside is marked. |
 | `value-not-drawn` | Draw the value. If it will not fit, the layout is wrong (resize, re-band, split the figure); never drop it from `data:` (S2). |
 
 ---
