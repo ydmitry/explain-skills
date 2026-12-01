@@ -68,6 +68,12 @@ Two commands run them in order: `/explain:explain-well`, and `/explain:show-well
 
 **Three more turn a checked text into slides.** `slide-writing` makes the slides, one claim each, with every word and number taken from the text. `render-presentation` makes one HTML presentation from them and saves the key slides as pictures for a chat such as Slack. The command `/explain:present-well` runs the whole chain.
 
+## Replies in the chat
+
+**The plugin also ships an output style that makes every chat reply easy to skim.** In Claude Code, turn it on with `/output-style` and pick `explain:Skimmable`. No hook runs.
+
+[README_REPLIES.md](README_REPLIES.md) has the rest: what the style asks for, where it loads, how to use its rules in other tools, and the check that is included and off.
+
 ## Install
 
 ```
