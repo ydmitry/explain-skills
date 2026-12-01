@@ -21,7 +21,7 @@ A presentation is the slides, shown: one screen for each slide, with its figure 
 `SLIDES` is the Markdown file of slides. `DIR` is `${CLAUDE_SKILL_DIR}/scripts`.
 
 1. **`python3 DIR/present.py SLIDES`** writes the presentation beside the slides, with the same name and `.html`. `-o PAGE` writes it elsewhere.
-2. **`python3 DIR/presentation_check.py PAGE SLIDES`** until it prints `problems=0`. Fix a line that starts `WARN` too, or say why it stays.
+2. **`python3 DIR/presentation_check.py PAGE SLIDES`** until its last line starts with `OK`. Fix a line that starts `WARN` too, or say why it stays.
 3. **Open the page** and look at it once, when you have a way to look.
 
 When the script prints `ERROR line N`, it wrote no page. Fix that line of the slides: the message says how.
@@ -42,7 +42,7 @@ When the script prints `ERROR line N`, it wrote no page. Fix that line of the sl
 - **Its colours are fixed, on a light ground.** A picture cannot follow a dark screen.
 - The files are `cards/<name of the slides>/card-N.png` beside the page, where `N` is the slide's number.
 
-**The pictures need the `playwright` package.** Without it the script writes the page, prints `ERROR the pictures were not made` and `cards=0/N`. Say so in your report in plain words: a chat that was promised pictures has none.
+**The pictures need the `playwright` package.** Without it the script writes the page, prints `ERROR the pictures were not made` and that 0 cards were made. Say so in your report in plain words: a chat that was promised pictures has none.
 
 ## What the presentation holds
 
@@ -61,7 +61,7 @@ A slide fills the screen, whatever the screen's proportion. The arrow keys, the 
 
 ## What a clean check shows
 
-`problems=0` means four things:
+A last line that starts with `OK` means four things:
 
 - **The page is what the script makes of the slides now.** Nobody edited it, and neither the slides nor a figure changed since.
 - **The words a reader sees are the words of the slides,** slide by slide.
@@ -70,7 +70,7 @@ A slide fills the screen, whatever the screen's proportion. The arrow keys, the 
 
 A slide that holds more than fits is `slide-overflow`. **Fix it yourself, in the file of slides: split the slide into two or three,** each with the title and a takeaway, and make the page again. A split drops nothing, so it needs nobody's word. Cut words or rows only when the user says which. A line `WARN card-stale` means a picture is older than the slides: run step 1 with `--png` again.
 
-The measured part needs the `playwright` package. Without it the check prints `measured=no`: say in your report that the slides were not measured.
+The measured part needs the `playwright` package. Without it the last line says `sizes not measured`: say in your report that the slides were not measured.
 
 **It does not show that a slide looks right.** Step 3 does.
 

@@ -9,7 +9,8 @@ What it renders: headings, paragraphs, bold, italic, strike, code, links, lists 
 code, quotes, rules, local pictures. What it cannot render it refuses, with the line: raw HTML, a `mermaid`
 block, a picture from the web, a footnote, a mark with no figure file. Then it writes no page.
 
-Prints the page's path and `sections=N figures=M`, or `ERROR line N: ...` lines and `errors=N` (exit 1).
+Prints the page's path and a line such as `Page written: 4 sections, 2 figures.`, or `ERROR line N: ...` lines and
+a last line that starts with `FIX` (exit 1).
 """
 import argparse
 import base64
@@ -358,6 +359,10 @@ def render(text_path: Path, figures: Path = None, title: str = None):
     return out, page
 
 
+def plural(n: int, one: str, many: str = "") -> str:
+    return f"{n:,} {one if n == 1 else many or one + 's'}"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("text", type=Path)
@@ -372,12 +377,12 @@ def main(argv=None) -> int:
     if out is None:
         for line, what in sorted(page.errors):
             print(f"ERROR line {line}: {what}")
-        print(f"errors={len(page.errors)}")
+        print(f"FIX: {plural(len(page.errors), 'problem')}. No page was written.")
         return 1
     target = a.out or a.text.with_suffix(".html")
     target.write_text(out)
     print(target)
-    print(f"sections={len(page.sections)} figures={page.nfig}")
+    print(f"Page written: {plural(len(page.sections), 'section')}, {plural(page.nfig, 'figure')}.")
     return 0
 
 

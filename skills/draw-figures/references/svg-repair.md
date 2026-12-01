@@ -1,5 +1,5 @@
 > **Use when** `figures.py check TEXT` prints a `PROBLEM`, `WARN` or `NOTE` line for a figure, a figure fails
-> its look in `figures.py preview TEXT`, or the check prints `measured=no` and the measured checklist must
+> its look in `figures.py preview TEXT`, or the check's last line says `sizes not measured` and the measured checklist must
 > run by hand. Not a routine-authoring read: the rules each fix points at live in `svg-geometry.md` (S4) and
 > `svg-color.md` (S6).
 >
@@ -93,7 +93,8 @@ centerline + `dy=".35em"` (S4 §8).
 
 `python3 ${CLAUDE_SKILL_DIR}/scripts/figures.py check TEXT` prints one line per finding:
 `PROBLEM fig-N: <type> <detail>`, `WARN fig-N: <type> <detail>` or `NOTE fig-N: <type> <detail>`, then
-`measured=yes` or `measured=no`, `warnings=N`, and last `problems=N`. A PROBLEM blocks, a WARN is fixed or
+a last line that starts with `OK` or with `FIX` and the number of problems, and says how many warnings there are and
+whether the sizes were measured. A PROBLEM blocks, a WARN is fixed or
 its reason is given, a NOTE is advice. The findings below are read from each file's source on every run,
 with or without playwright, and each one is a PROBLEM. The measured findings and their thresholds are in
 Gate 1.5 below; the catalog above matches them to a fix.
@@ -148,7 +149,7 @@ This extends steps 5 and 6 of `SKILL.md`, "Draw what is marked", into a structur
 
 ### Gate 1 — Deterministic geometry/a11y preflight (no render)
 
-Lint only what is **knowable from the source** so the check is false-positive-free, then spend the vision round on aesthetics alone. `figures.py check TEXT` reads this tier from each file's source on every run, with or without playwright; its findings and their fixes are in the table "Findings read from the source" above. The items below that it does not report stay a checklist you run by hand, and so do the measured ones when the check prints `measured=no`.
+Lint only what is **knowable from the source** so the check is false-positive-free, then spend the vision round on aesthetics alone. `figures.py check TEXT` reads this tier from each file's source on every run, with or without playwright; its findings and their fixes are in the table "Findings read from the source" above. The items below that it does not report stay a checklist you run by hand, and so do the measured ones when the check's last line says `sizes not measured`.
 
 - [ ] Every coordinate sits inside the declared `viewBox` (nothing clipped) — account for `stroke-width`/`marker` overhang at edges.
 - [ ] Every `url(#id)` (marker, clip, pattern) resolves to an id actually defined in `<defs>`.
@@ -219,8 +220,8 @@ content equals the name (case-insensitive; in the labeled-box idiom the smallest
 that label's center becomes the node box). Matching is one-to-one against side *segments*, not
 midpoints, so S4 §3 corridor offsets (±8px along a side) and curved `<path>` edges match fine.
 
-The measured tier costs no tokens. Each of its PROBLEM lines counts in `problems=N`, and the check is
-done at `problems=0`.
+The measured tier costs no tokens. Each of its PROBLEM lines counts in the last line, and the check is
+done when that line starts with `OK`.
 
 **Semantics in the ship flow:** PROBLEM lines are **ship-blockers**; a WARN needs a stated reason or a
 fix; a NOTE gets a look (both arrow NOTEs have known-intentional cases, which is why they aren't
@@ -242,7 +243,7 @@ model or a regenerate, not a repair loop (§ two-tier ship rubric: below B → r
 at the same tier).
 
 > **DEGRADE GRACEFULLY.** No playwright → the check prints `NOTE measured checks did not run: ...` and
-> `measured=no`. What it reads from the source, the Gate 1 checklist above and the S4 §5 arithmetic
+> a last line that says `sizes not measured`. What it reads from the source, the Gate 1 checklist above and the S4 §5 arithmetic
 > containment check remain the contract, and your report says that the geometry was not measured.
 > Install playwright only where your instructions allow installing packages; never make it a
 > *required* dependency, the same rule as Gate 2.

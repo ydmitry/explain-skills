@@ -90,18 +90,19 @@ class Scan(Case):
     def test_a_clean_text_has_nothing_listed(self):
         self.file.write_text(AFTER)
         code, out = self.sh("scan", self.file)
-        self.assertIn("found=0 in 0 lines", out)
+        self.assertIn("Found 0 known tells in 0 lines, and 0 dashes", out)
+        self.assertNotRegex(out, r"\b[a-z_]+=\d")
 
     def test_dashes_are_counted(self):
         self.file.write_text("The fix — shipped Tuesday — works. It was late -- very late.\n")
-        self.assertIn("dashes=3", self.sh("scan", self.file)[1])
+        self.assertIn("and 3 dashes (", self.sh("scan", self.file)[1])
 
 
 class Check(Case):
     def test_a_rewrite_inside_the_limits_passes(self):
         code, out = self.check(AFTER)
         self.assertEqual(code, 0, out)
-        self.assertIn("errors=0", out)
+        self.assertEqual(out.strip().split("\n")[-1], "OK: nothing to fix. Checked: the rewrite against the copy from before it.")
         self.assertIn("NOTE words:", out)
 
     def test_an_unchanged_file_passes(self):
@@ -155,7 +156,7 @@ class Check(Case):
         code, out = self.check_pair("# Steps\n\n1. Build the image.\n1. Push it.\n1. Roll it out.\n",
                                     "# Steps\n\n1. Build the image.\n2. Push it.\n3. Roll it out.\n")
         self.assertEqual(code, 0, out)
-        self.assertIn("errors=0", out)
+        self.assertIn("OK: nothing to fix.", out)
 
     def test_a_dropped_relative_or_anchor_link_is_an_error(self):
         code, out = self.check_pair("# Setup\n\nRead [the install guide](docs/install.md) first, then [the limits](#limits).\n",

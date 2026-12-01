@@ -23,7 +23,7 @@ class SkimCheck(unittest.TestCase):
     def test_a_text_inside_the_rules_passes(self):
         code, out = self.check("# Title\n\nThe point comes first. **It holds.**\n")
         self.assertEqual(code, 0, out)
-        self.assertIn("problems=0", out)
+        self.assertIn("OK: nothing to fix.", out)
 
     def test_a_long_paragraph_and_a_section_with_no_bold_are_listed(self):
         code, out = self.check(f"# Title\n\n{LONG}\n")
@@ -39,7 +39,7 @@ class SkimCheck(unittest.TestCase):
         code, out = self.check("# Title\n\n**Nine things.**\n\n" + "".join(f"- item {i}\n" for i in range(9)))
         self.assertEqual(code, 0)
         self.assertIn("NOTE Title: 9 bullets in a row", out)
-        self.assertIn("problems=0", out)
+        self.assertIn("OK: nothing to fix.", out)
 
     def test_settings_at_the_top_are_not_text(self):
         front = f"---\nname: a-skill\ndescription: {LONG}\n---\n\n"
@@ -53,6 +53,17 @@ class SkimCheck(unittest.TestCase):
         self.assertIn("bold: It holds.", out)
         self.assertNotIn("More follows here", out.split("bold:")[0])
 
+    def test_the_last_line_of_a_clean_text_says_ok_and_what_was_checked(self):
+        code, out = self.check("# Title\n\nThe point comes first. **It holds.**\n")
+        self.assertEqual(out.strip().split("\n")[-1], "OK: nothing to fix. Checked: 1 section, 6 words.")
+
+    def test_the_last_line_of_a_text_outside_the_rules_starts_with_fix_and_says_how_many(self):
+        code, out = self.check("# Title\n\n" + "word " * 70 + "\n\n## More\n\nPlain words with nothing in bold.\n")
+        self.assertEqual(code, 1, out)
+        last = out.strip().split("\n")[-1]
+        self.assertRegex(last, r"^FIX: \d+ problems?\. Checked: 2 sections, 76 words\.$")
+        self.assertNotRegex(out, r"\b[a-z_]+=\d")
+
     def test_headings_that_open_with_one_word_are_noted(self):
         code, out = self.check("# Title\n\n## What it reads\n\n## What it prints\n\n## What it cannot show\n\n## Limits\n")
         self.assertIn('NOTE 3 of 5 headings open with "What"', out)
@@ -60,7 +71,7 @@ class SkimCheck(unittest.TestCase):
     def test_the_note_on_headings_is_not_a_problem(self):
         code, out = self.check("# Title\n\n## What it reads\n\n## What it prints\n\n## What it cannot show\n\n## Limits\n")
         self.assertEqual(code, 0, out)
-        self.assertEqual(out.strip().split("\n")[-1], "problems=0")
+        self.assertTrue(out.strip().split("\n")[-1].startswith("OK: nothing to fix."), out)
 
     def test_headings_that_open_with_different_words_get_no_note(self):
         code, out = self.check("# Title\n\n## Sources\n\n## Reading order\n\n## What it cannot show\n\n## Limits\n")

@@ -49,7 +49,7 @@ class Numbers(Case):
         code, out = self.sh("numbers", "text.md", "--source", "notes.md")
         self.assertEqual(code, 0, out)
         self.assertIn("20 March", out)
-        self.assertIn("to_check=1", out)
+        self.assertIn("1 line with a number to check.", out)
         for known in ("770", "14214", "14 March", "99"):
             self.assertNotIn(known + " |", out.replace(", ", " | "))
 
@@ -74,7 +74,7 @@ class Brief(Case):
         out_path = self.work / "brief.md"
         code, out = self.sh("brief", "text.md", "--sources", self.folder(), "--out", out_path)
         self.assertEqual(code, 0, out)
-        self.assertIn("sources=2 rows=1 numbers_to_check=1", out)
+        self.assertIn("2 sources, 1 row, 1 number to check.", out)
         self.assertIn(f"brief: {out_path}", out)
         brief = out_path.read_text()
         self.assertIn(str(self.work / "text.md"), brief)
@@ -126,7 +126,7 @@ checked: 5 statements, contradicted: 1, no source: 1
         self.assertEqual(code, 1, out)
         self.assertIn("CONTRADICTED", out)
         self.assertIn("NO SOURCE", out)
-        self.assertIn("contradicted=1 counted=1 no_source=1", out)
+        self.assertIn("FIX: 1 contradiction counts; 1 statement with no source.", out)
 
     def test_source_words_that_are_nowhere_do_not_count(self):
         code, out = self.quotes("""contradicted:
@@ -139,7 +139,8 @@ checked: 5 statements, contradicted: 1, no source: 0
 """)
         self.assertEqual(code, 0, out)
         self.assertIn("NOT COUNTED", out)
-        self.assertIn("counted=0", out)
+        self.assertTrue(out.strip().splitlines()[-1].startswith("OK: no contradiction counts"), out)
+        self.assertNotRegex(out, r"\b[a-z_]+=\d")
 
     def test_source_words_with_a_made_up_tail_do_not_count(self):
         # CHECK-1: the first six words stand in notes.md, the rest ("after the rollback ...") in no source
@@ -153,7 +154,7 @@ checked: 5 statements, contradicted: 1, no source: 0
 """)
         self.assertEqual(code, 0, out)
         self.assertIn("the source words are not in any source", out)
-        self.assertIn("contradicted=1 counted=0", out)
+        self.assertIn("OK: no contradiction counts; 1 reported but not counted", out)
 
     def test_a_statement_with_a_made_up_tail_does_not_count(self):
         # CHECK-1: the first six words stand in text.md, "1,200 at each mark" does not (the text says 770)
@@ -167,7 +168,7 @@ checked: 5 statements, contradicted: 1, no source: 0
 """)
         self.assertEqual(code, 0, out)
         self.assertIn("these words are not in the text", out)
-        self.assertIn("contradicted=1 counted=0", out)
+        self.assertIn("OK: no contradiction counts; 1 reported but not counted", out)
 
     def short_lines(self):
         """The text gets a table row and a sentence of two words; the notes a line of two words."""
@@ -193,7 +194,7 @@ checked: 7 statements, contradicted: 2, no source: 0
 """)
         self.assertEqual(code, 1, out)
         self.assertNotIn("NOT COUNTED", out)
-        self.assertIn("contradicted=2 counted=2", out)
+        self.assertTrue(out.strip().splitlines()[-1].startswith("FIX: 2 contradictions count"), out)
 
     def test_two_words_that_are_not_in_the_text_do_not_count(self):
         self.short_lines()
@@ -230,7 +231,7 @@ checked: 5 statements, contradicted: 1, no source: 0
     def test_a_clean_reply_passes_and_prose_opens_no_block(self):
         code, out = self.quotes("Contradicted statements: none were found.\nchecked: 5 statements, contradicted: 0, no source: 0\n")
         self.assertEqual(code, 0, out)
-        self.assertIn("contradicted=0 counted=0 no_source=0", out)
+        self.assertIn("OK: no contradiction counts.", out)
 
     def test_a_reply_that_is_not_one_is_refused(self):
         code, out = self.quotes("I could not open the file.\n")
@@ -252,19 +253,19 @@ class Shown(Case):
     def test_a_quote_that_stands_in_a_source_passes(self):
         code, out = self.shown('The notes say "the lock is held for about 9 s" and no more.\n')
         self.assertEqual(code, 0, out)
-        self.assertEqual(out.strip().splitlines()[-1], "shown=1 found=1 near=0 not_found=0")
+        self.assertEqual(out.strip().splitlines()[-1], "OK: nothing to fix. Checked: 1 quote, 1 found in the sources.")
 
     def test_a_quote_with_a_changed_word_is_near_and_blocks(self):
         code, out = self.shown('Line one.\n\nThey wrote "The replay shows the lock is held for about 9 s".\n')
         self.assertEqual(code, 1, out)
         self.assertIn("NEAR line 3:", out)
-        self.assertIn("near=1", out)
+        self.assertIn("FIX: 1 problem. Checked: 1 quote, 0 found in the sources.", out)
 
     def test_words_that_no_source_holds_are_not_found_and_block(self):
         code, out = self.shown('They wrote "the database was down all night long".\n')
         self.assertEqual(code, 1, out)
         self.assertIn('NOT FOUND line 1: "the database was down all night long"', out)
-        self.assertIn("not_found=1", out)
+        self.assertIn("FIX: 1 problem. Checked: 1 quote, 0 found in the sources.", out)
 
     def test_a_quote_cut_with_dots_is_found_when_each_piece_is(self):
         code, out = self.shown('"The 504 errors cluster ... about 770 each" is what they saw.\n')
@@ -277,27 +278,27 @@ class Shown(Case):
     def test_typographic_marks_are_read(self):
         code, out = self.shown("They wrote \u201cthe cache was the cause\u201d first.\n")
         self.assertEqual(code, 0, out)
-        self.assertIn("shown=1 found=1", out)
+        self.assertIn("Checked: 1 quote, 1 found in the sources.", out)
 
     def test_a_quoted_block_is_one_quote(self):
         code, out = self.shown("As the notes have it:\n\n> The fix shipped on 2026-03-14.\n> Total requests in the window: 14,214.\n")
         self.assertEqual(code, 0, out)
-        self.assertIn("shown=1 found=1", out)
+        self.assertIn("Checked: 1 quote, 1 found in the sources.", out)
 
     def test_under_four_words_and_code_are_not_looked_up(self):
         code, out = self.shown('A "short one" and `some code of four words` here.\n\n```\n"a line of code in marks"\n```\n')
         self.assertEqual(code, 0, out)
-        self.assertIn("shown=0", out)
+        self.assertIn("Checked: 0 quotes,", out)
 
     def test_a_heading_of_the_text_in_marks_is_no_quote(self):
         code, out = self.shown('# Note\n\nSee "What is still open here" below.\n\n## What is still open here\n\nNothing.\n')
         self.assertEqual(code, 0, out)
-        self.assertIn("shown=0", out)
+        self.assertIn("Checked: 0 quotes,", out)
 
     def test_a_text_with_no_quote_passes_and_says_so(self):
         code, out = self.shown("Nothing is quoted here.\n")
         self.assertEqual(code, 0, out)
-        self.assertEqual(out.strip().splitlines()[-1], "shown=0 found=0 near=0 not_found=0")
+        self.assertEqual(out.strip().splitlines()[-1], "OK: nothing to fix. Checked: 0 quotes, 0 found in the sources.")
 
 
 class ShownPictures(Case):
@@ -318,29 +319,29 @@ class ShownPictures(Case):
     def test_a_picture_saved_as_a_source_is_counted_as_saved(self):
         code, out = self.shown("Errors rose.\n\n![the errors dashboard at 14:05](sources/job/snapshots/dash.png)\n")
         self.assertEqual(code, 0, out)
-        self.assertIn("pictures=1 saved=1", out)
+        self.assertIn("1 picture, 1 saved as a source.", out)
         self.assertNotIn("PICTURE", out)
 
     def test_a_copy_of_a_saved_picture_under_another_name_is_saved_too(self):
         (self.work / "copy.png").write_bytes((self.work / "shot.png").read_bytes())
         code, out = self.shown("![the dashboard](copy.png)\n")
-        self.assertIn("pictures=1 saved=1", out)
+        self.assertIn("1 picture, 1 saved as a source.", out)
 
     def test_a_picture_that_is_no_saved_source_is_listed_and_does_not_block(self):
         (self.work / "nice.png").write_bytes(b"\x89PNG a stock photo")
         code, out = self.shown("Line.\n\n![a server room](nice.png)\n")
         self.assertEqual(code, 0, out)
         self.assertIn("PICTURE line 3: nice.png", out)
-        self.assertIn("pictures=1 saved=0", out)
+        self.assertIn("1 picture, 0 saved as a source.", out)
 
     def test_a_drawn_figure_and_a_picture_in_code_are_not_counted(self):
         code, out = self.shown("![Figure: a claim](figures/text/fig-1.svg)\n\n```\n![x](nice.png)\n```\n")
         self.assertEqual(code, 0, out)
-        self.assertNotIn("pictures=", out)
+        self.assertNotIn("saved as a source", out)
 
     def test_the_last_line_stays_the_count_of_quotes(self):
         code, out = self.shown("![the dashboard](sources/job/snapshots/dash.png)\n")
-        self.assertEqual(out.strip().splitlines()[-1], "shown=0 found=0 near=0 not_found=0")
+        self.assertEqual(out.strip().splitlines()[-1], "OK: nothing to fix. Checked: 0 quotes, 0 found in the sources.")
 
 
 if __name__ == "__main__":

@@ -77,7 +77,7 @@ Figure: Before the guard 60% of the runs were covered, after it 95%.
 2. **`FIGS brief TEXT`** writes `brief.md` into that folder, with a block for each mark. Fill each block: the shape, the data, what must and must not be shown.
 3. **Read before the first `<svg>`:** `references/svg-figures.md` down to its ON DEMAND heading, then `references/svg-color.md` and `references/svg-geometry.md` as their headers say, and the section of `references/svg-shapes.md` that the table in `svg-figures.md` names for the shape. For a shape with no section there, the geometry file is the recipe.
 4. **Draw each figure as its own file,** from the skeleton in `svg-figures.md`.
-5. **`FIGS check TEXT`** until it prints `problems=0`. `references/svg-repair.md` has the fix for each finding. Fix a line that starts `WARN` too, or say why it stays.
+5. **`FIGS check TEXT`** until its last line starts with `OK`. `references/svg-repair.md` has the fix for each finding. Fix a line that starts `WARN` too, or say why it stays.
 6. **`FIGS preview TEXT`** writes a picture of each figure, for a light and a dark screen, and prints where: a temporary folder, or the one given with `--out`. Look at each one once against its claim. When a figure passes the check and still looks like any other, read `references/svg-refine.md`.
 7. **`FIGS place TEXT`** finishes the files and writes an image line above each mark.
 
@@ -111,7 +111,7 @@ The two numbers are house style. They come from the figures that were picked in 
 
 ## What a clean check does not show
 
-`problems=0` means each mark has a figure with its sentence as the label, no colour is typed, no label holds a new word or number, every mark that carries its number is drawn in proportion to it, and nothing measured collides or leaves the canvas.
+A last line that starts with `OK` means each mark has a figure with its sentence as the label, no colour is typed, no label holds a new word or number, every mark that carries its number is drawn in proportion to it, and nothing measured collides or leaves the canvas.
 
 **It does not show that the figure argues its claim.** Only the look at the picture in step 6 does.
 
