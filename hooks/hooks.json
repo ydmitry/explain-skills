@@ -1,0 +1,15 @@
+{
+  "description": "Sends a reply that is hard to skim back once, with what to fix.",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/reply_check.py --hook"
+          }
+        ]
+      }
+    ]
+  }
+}
