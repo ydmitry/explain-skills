@@ -169,6 +169,10 @@ Bars on a second, different scale in the same figure get `data-scale="name"`, th
 - **A figure whose shape shows the whole claim says so:** `data-hint="none"` on the `<svg>`, and on nothing inside it.
 - **A figure with neither is listed as `WARN no-hint`.** Mark the thing, or draw it first when the figure has none.
 
+### The steps carry their numbers
+
+**Each step of a sequence says which step it is,** in an attribute the reader never sees: `data-step="1"` on the box or the group of the first step, `data-step="2"` on the next. The check compares the numbers with where the steps stand: going up the numbers they stand to the right, or down, or like lines of text. It lists a step that stands before the one it follows as `WARN step-order`, and a `small flow` or a `swimlane` with no step numbered as `WARN no-steps`.
+
 ### The defining move
 
 What makes this more than a generic diagram:

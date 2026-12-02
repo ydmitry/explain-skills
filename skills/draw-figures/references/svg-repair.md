@@ -138,6 +138,9 @@ Gate 1.5 below; the catalog above matches them to a fix.
 | `hint-is-words` (WARN) | The mark stands on a `<text>` or on a group of words. Draw the thing (a crossed line, a gate, a second bar) and move the attribute to it. |
 | `hint-unnamed`, `hint-new-words` (WARN) | Write in `data-hint` the words of the text that the drawn thing shows, copied. |
 | `hint-unclear` (WARN) | `data-hint="none"` stands on the `<svg>` only, and only when nothing inside is marked. |
+| `no-steps` (WARN) | The shape is a sequence and no step is numbered. Put `data-step="1"`, `data-step="2"` and so on, on the box or the group of each step, in the order the steps happen. |
+| `step-number` (WARN) | Number the steps 1 to the last, each number once and nothing but the number. |
+| `step-order` (WARN) | Going up the numbers, the steps stand one way: to the right, or down, or like lines of text. Move the step that stands before the one it follows, or correct its number. Do not renumber to match a drawing that is in the wrong order. |
 | `value-not-drawn` | Draw the value. If it will not fit, the layout is wrong (resize, re-band, split the figure); never drop it from `data:` (S2). |
 
 ---
