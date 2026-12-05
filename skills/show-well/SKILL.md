@@ -28,4 +28,4 @@ One command for something to be shown as a page with figures. What was asked for
 ## Showing it
 
 1. Open the page for the user: in the browser on their machine, and sent as a file when they follow from another device.
-2. Report after it, in place of the text: the page's whole path first, then the three things `explain-well` lists. Add the number of figures drawn, and say so when there are none.
+2. Report after it, in place of the text: the page's whole path first, then what the report of `explain-well` holds. Add the number of figures drawn, and say so when there are none.
