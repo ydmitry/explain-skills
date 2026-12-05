@@ -34,5 +34,5 @@ Steps 1 to 4 are those of `explain-well`: the text is written, cleaned and read 
 ## Showing it
 
 1. Open the presentation for the user: in the browser on their machine, and sent as a file when they follow from another device. Send the pictures of the key slides with it.
-2. Report after it, in place of the text: the presentation's whole path first, then the three things `explain-well` lists. Add the number of slides, which ones are marked as key and why those, the number of figures, and where the pictures are.
+2. Report after it, in place of the text: the presentation's whole path first, then what the report of `explain-well` holds. Add the number of slides, which ones are marked as key and why those, the number of figures, and where the pictures are.
 3. When the pictures were not made, say so in plain words.

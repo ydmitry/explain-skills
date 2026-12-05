@@ -64,8 +64,10 @@ A fix made after the last read has been read by no one. List it as open.
 
 ## The report
 
-Show the text, then three things:
+The reader of the report asks two things: can the text be trusted, and is anything left to do. Show the text, then:
 
-- **The line each step printed,** copied from its output. A step with no line is reported as not run.
-- **What the readers found,** and what was changed for it.
-- **What is still open:** a blocking finding left after the second read, a fix no reader has seen, a statement with no source.
+- **One sentence on what stands behind it,** in plain words and from what happened: that it was compared with its sources, and how many, and that a reader with no context read it. A read that did not run is said here, with the reason.
+- **What a reader found and what you changed for it,** in a sentence, when a read blocked.
+- **What is still open,** when something is: a blocking finding left after the second read, a fix no reader has seen, a statement with no source, a step that did not run.
+
+**The report is these and nothing more.** It is written in the reader's words: it names no skill and no script, and holds no line a check printed. A step that ran and found nothing to fix goes unsaid.
