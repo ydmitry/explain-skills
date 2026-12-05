@@ -3,7 +3,7 @@
 
 Runs, on the text as it stands: the form check of skimmable-writing, the scan of deslop-prose, its comparison with
 the copy from before the sentence pass (when `prose_check.py start` made one), and, with --sources, the check of a
-keep-sources folder. Prints what each one lists, then one line for each check, then a last line that starts OK or
+keep-sources folder and whether each stated fact points at its source (a warning, never a failure). Prints what each one lists, then one line for each check, then a last line that starts OK or
 FIX and names the checks that still list something. Exit 0 when none does.
 
 --after-read leaves the comparison with the copy out: a fix for a reader adds what the sentence pass may not.
@@ -50,11 +50,21 @@ def main() -> int:
             lines.append("sentences: not checked, no copy from before the sentence pass")
         else:
             step("sentences", code, out)
+    warned = 0
     if sources:
         step("sources", *run("keep-sources/scripts/sources.py", "check", sources))
+        _, out = run("keep-sources/scripts/sources.py", "pointers", sources, text)
+        listed = [l for l in out.splitlines() if l.startswith("WARN")]
+        warned = len(listed)
+        if listed:
+            print("--- pointers\n" + "\n".join(listed))
+        ran.append("pointers")
+        lines.append(f"pointers: {warned} fact{'s' if warned != 1 else ''} with no pointer to its source, listed above" if warned
+                     else "pointers: every stated fact points at its source")
     print("\n".join(lines))
     checked = ", ".join(ran) + ("" if sources else "; no sources folder given")
-    print(f"FIX: {', '.join(failed)}. Checked: {checked}." if failed else f"OK: nothing to fix. Checked: {checked}.")
+    warn = f", {warned} warning{'s' if warned != 1 else ''}" if warned else ""
+    print(f"FIX: {', '.join(failed)}{warn}. Checked: {checked}." if failed else f"OK: nothing to fix{warn}. Checked: {checked}.")
     return 1 if failed else 0
 
 

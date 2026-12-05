@@ -72,5 +72,22 @@ class OneCommand(unittest.TestCase):
         self.assertIn("sources", self.last(out))
 
 
+    def test_a_fact_with_no_pointer_to_its_source_is_shown_and_fails_nothing(self):
+        self.text.write_text(GOOD)
+        src = self.root / "retry.py"
+        src.write_text("MAX_RETRIES = 5\n")
+        folder = self.root / "sources" / "x"
+        run("keep-sources/scripts/sources.py", "add", folder, "--source", src, "--quote", "MAX_RETRIES = 5", "--says", "A failed charge is retried 5 times.")
+        code, out = run(E, self.text, "--sources", folder)
+        self.assertEqual(code, 0)
+        self.assertIn("WARN no-pointer", out)
+        self.assertIn("pointers: 1 fact with no pointer to its source, listed above", out)
+        self.assertIn("1 warning", self.last(out))
+        self.text.write_text(GOOD.replace("5 times.", "5 times (`retry.py:1`)."))
+        code, out = run(E, self.text, "--sources", folder)
+        self.assertIn("pointers: every stated fact points at its source", out)
+        self.assertNotIn("warning", self.last(out))
+
+
 if __name__ == "__main__":
     unittest.main()

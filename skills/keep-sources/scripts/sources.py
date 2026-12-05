@@ -15,6 +15,10 @@
           Mark a row as no longer true or no longer needed. It stays in the file.
     check FOLDER
           Look every quote up again. One line per problem; the last line starts with OK or FIX.
+    pointers FOLDER TEXT
+          For each row whose fact the text states: does the section that states it point at the row's source,
+          by its web address or its file name? One WARN line for each that does not, then a last line that
+          starts OK. A source with no address (what someone said, a command's output) asks for no pointer.
 
 A row is refused when its quote is not in the source word for word, or when --says holds a number the
 quote does not hold (--calc "how it follows" records a number that comes by arithmetic or from words).
@@ -347,6 +351,73 @@ def result(problems: int, checked: str, warnings: int = 0) -> str:
     return f"{'FIX: ' + plural(problems, 'problem') if problems else 'OK: nothing to fix'}{warn}. Checked: {checked}."
 
 
+URL = re.compile(r"https?://[^\s)>\]\"']+")
+WORDS = re.compile(r"[A-Za-z][A-Za-z'-]{3,}")
+
+
+def address(row: dict) -> str:
+    """Where a reader can follow a row: the web address in its origin, else the name of its file. A snapshot
+    with no web address (what someone said, what a command printed) has none."""
+    if str(row.get("source", "")).startswith("snapshots"):
+        found = URL.search(row.get("origin") or "")
+        return found.group(0).rstrip(".,;") if found else ""
+    return Path(str(row.get("source", ""))).name
+
+
+def sections(text: str) -> list:
+    """The text as (heading, body) pieces; a text with no heading is one piece."""
+    out, head, body = [], "", []
+    for line in text.splitlines():
+        if re.match(r"#{1,6} ", line):
+            out.append((head, "\n".join(body)))
+            head, body = line.lstrip("# ").strip(), []
+        else:
+            body.append(line)
+    out.append((head, "\n".join(body)))
+    return [(h, b) for h, b in out if b.strip()]
+
+
+def states(paragraph: str, row: dict) -> bool:
+    """A paragraph states a row's fact when it holds the row's quote, or every number of what the row says
+    together with two of its longer words. A number alone is too easy to meet by chance."""
+    flat_p = norm(paragraph).lower()
+    if norm(row.get("quote", "")).lower() in flat_p:
+        return True
+    nums = numbers(row.get("says", ""))
+    if not nums or not nums <= numbers(paragraph):
+        return False
+    said = {w.lower() for w in WORDS.findall(row.get("says", ""))}
+    return len(said & {w.lower() for w in WORDS.findall(paragraph)}) >= 2
+
+
+def pointers(a) -> int:
+    folder = Path(a.folder)
+    rows = [r for r in read_rows(folder) if not r.get("dropped")]
+    text = Path(a.text).read_text(errors="replace")
+    stated, bare, warnings = 0, 0, []
+    for r in rows:
+        where = [(h, para) for h, body in sections(text) for para in re.split(r"\n\s*\n", body) if states(para, r)]
+        if not where:
+            continue
+        stated += 1
+        to = address(r)
+        if not to:
+            bare += 1
+            continue
+        for head, para in where:
+            body = next(b for h, b in sections(text) if h == head and para in b)
+            if to.rstrip("/").lower() not in body.lower():
+                opening = " ".join(norm(para).split()[:8])
+                place = f'section "{head}"' if head else "the text"
+                warnings.append(f'WARN no-pointer {place}: "{opening} ..." states what row {r.get("id")} holds '
+                                f"and the section does not point at its source. Add it where the fact is stated: {to}")
+                break
+    print("\n".join(warnings), end="\n" if warnings else "")
+    none = f", {bare} with no address to point at" if bare else ""
+    print(result(0, f"{plural(len(rows), 'row')}, {stated} stated in the text{none}", len(warnings)))
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="command", required=True)
@@ -378,6 +449,10 @@ def main(argv=None) -> int:
     p = sub.add_parser("check")
     p.add_argument("folder")
     p.set_defaults(run=check)
+    p = sub.add_parser("pointers")
+    p.add_argument("folder")
+    p.add_argument("text")
+    p.set_defaults(run=pointers)
     a = ap.parse_args(argv)
     return a.run(a)
 

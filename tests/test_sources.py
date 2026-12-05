@@ -275,3 +275,65 @@ class Pictures(Case):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Pointers(Case):
+    """A fact that a kept row holds, stated in the text, carries a pointer to the row's source."""
+
+    PAGE = "Plans\nThe Team plan costs $49 a month for 10 seats.\nSupport answers within 24 hours.\n"
+
+    def setUp(self):
+        super().setUp()
+        self.add("MAX_RETRIES = 5", "A failed charge is retried 5 times.")
+        self.sh("snap", self.folder, "pricing", "--origin", "https://example.com/pricing, read 2026-12-05", "--text", self.PAGE)
+        self.sh("add", self.folder, "--source", self.folder / "snapshots" / "pricing.txt",
+                "--quote", "$49 a month for 10 seats", "--says", "The Team plan costs $49 a month for 10 seats.")
+        self.text = self.work / "report.md"
+
+    def check(self, text):
+        self.text.write_text(text)
+        return self.sh("pointers", self.folder, self.text)
+
+    def test_a_fact_from_a_page_without_its_link_is_a_warning_that_gives_the_link(self):
+        code, out = self.check("# Costs\n\nThe Team plan costs $49 a month for 10 seats.\n")
+        self.assertEqual(code, 0)
+        self.assertIn("WARN no-pointer", out)
+        self.assertIn("s02", out)
+        self.assertIn("https://example.com/pricing", out)
+        self.assertIn("1 warning", out.strip().split("\n")[-1])
+
+    def test_the_link_in_the_same_section_clears_it(self):
+        code, out = self.check("# Costs\n\nThe Team plan costs $49 a month for 10 seats ([pricing](https://example.com/pricing)).\n")
+        self.assertNotIn("WARN", out)
+        self.assertTrue(out.strip().split("\n")[-1].startswith("OK: "), out)
+
+    def test_a_link_in_another_section_does_not_count(self):
+        code, out = self.check("# Costs\n\nThe Team plan costs $49 a month for 10 seats.\n\n# Links\n\nhttps://example.com/pricing\n")
+        self.assertIn("WARN no-pointer", out)
+
+    def test_a_fact_from_a_file_is_pointed_at_by_the_file_name(self):
+        code, out = self.check("# Retries\n\nA failed charge is retried 5 times.\n")
+        self.assertIn("s01", out)
+        self.assertIn("config.py", out)
+        code, out = self.check("# Retries\n\nA failed charge is retried 5 times (`config.py:2`).\n")
+        self.assertNotIn("WARN", out)
+
+    def test_a_row_the_text_does_not_state_is_not_listed(self):
+        code, out = self.check("# Teams\n\nWe have 5 teams and 49 open tickets, 10 of them old.\n")
+        self.assertNotIn("WARN", out)
+
+    def test_a_source_with_no_address_asks_for_no_pointer(self):
+        self.sh("snap", self.folder, "lead", "--origin", "the user, in this chat", "--text", "We cannot ship after the 14th of March.")
+        self.sh("add", self.folder, "--source", self.folder / "snapshots" / "lead.txt", "--quote", "cannot ship after the 14th", "--says", "The lead cannot ship after the 14th.")
+        code, out = self.check("# Dates\n\nThe lead cannot ship after the 14th.\n")
+        self.assertNotIn("WARN", out)
+        self.assertIn("1 with no address", out)
+
+    def test_a_dropped_row_is_not_listed(self):
+        self.sh("drop", self.folder, "s02", "--why", "the price changed")
+        code, out = self.check("# Costs\n\nThe Team plan costs $49 a month for 10 seats.\n")
+        self.assertNotIn("WARN", out)
+
+    def test_a_text_without_headings_is_one_section(self):
+        code, out = self.check("The Team plan costs $49 a month for 10 seats.\n\nSee https://example.com/pricing for the rest.\n")
+        self.assertNotIn("WARN", out)

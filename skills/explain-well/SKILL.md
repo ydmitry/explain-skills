@@ -24,6 +24,8 @@ One command for a text someone will rely on: a report, findings, a write-up, a R
 
 **One command runs the checks of steps 1 to 3:** `python3 ${CLAUDE_SKILL_DIR}/scripts/explain_check.py TEXT --sources FOLDER`. It prints what each check lists and a last line that starts `OK` or `FIX`. Run it after the sentence pass, fix what it lists, and run it again until that line starts `OK`. Leave `--sources` out when there is no folder.
 
+With `--sources` the command also lists as `WARN no-pointer` each fact that the text states with no link or path to its source: add the one it names, where the fact stands.
+
 **Every edit comes before the readers.** They read the text as it will be shown, `Figure:` lines included, so the two can be dispatched at the same time. Steps 5 and 6 add no sentence: a figure's labels come from the text, and the page is the text.
 
 ## Where to start
