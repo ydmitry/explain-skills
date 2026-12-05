@@ -76,6 +76,12 @@ Two commands run them in order: `/explain:explain-well`, and `/explain:show-well
 
 The plugin's name is `explain`, so a skill is called as `/explain:cold-read`. Claude also picks one up by itself when a request fits its description.
 
+Or with the [`skills`](https://skills.sh) CLI, which copies the skills in without the plugin, so a skill is then called as `/cold-read`:
+
+```
+npx skills add ydmitry/explain-skills
+```
+
 **The scripts need Python 3 and nothing else.** Installing from a shell, or one skill without the plugin, is described in [README_FULL.md](README_FULL.md#install).
 
 ## More

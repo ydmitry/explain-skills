@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="A page of which a skimming eye takes in the heading and the first line of each paragraph.">
+  <rect width="1024" height="1024" fill="#2f5fd0"/>
+  <rect x="212" y="132" width="600" height="760" rx="44" fill="#ffffff"/>
+  <rect x="284" y="216" width="330" height="56" rx="14" fill="#161920"/>
+  <rect x="284" y="352" width="456" height="36" rx="12" fill="#2f5fd0"/>
+  <rect x="284" y="420" width="456" height="28" rx="10" fill="#e2e5ec"/>
+  <rect x="284" y="476" width="350" height="28" rx="10" fill="#e2e5ec"/>
+  <rect x="284" y="592" width="456" height="36" rx="12" fill="#2f5fd0"/>
+  <rect x="284" y="660" width="456" height="28" rx="10" fill="#e2e5ec"/>
+  <rect x="284" y="716" width="456" height="28" rx="10" fill="#e2e5ec"/>
+  <rect x="284" y="772" width="250" height="28" rx="10" fill="#e2e5ec"/>
+</svg>
