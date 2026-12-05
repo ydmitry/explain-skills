@@ -87,6 +87,7 @@ WRITE
 - Colours and fonts are tokens only (svg-color.md): define no token and no @media in the file, and set a font only as var(--font-body) or var(--font-mono).
 - Every bar, ring or row of cells that draws a number carries it as data-value, with data-of for a share (svg-figures.md, "A mark that draws a number carries the number"): the check compares the drawing with the number.
 - The drawn thing that shows what the plain shape leaves out carries data-hint with the words of the text it shows (svg-figures.md, "The hint carries its words"); a figure whose shape shows the whole claim carries data-hint="none" on its <svg>.
+- Each step of a sequence carries data-step with its number, 1 on the first (svg-figures.md, "The steps carry their numbers").
 - Every figure with an arrowed edge carries the edge manifest <!-- edges: FROM.port → TO.port | … --> (svg-geometry.md §9), every name resolving to a node id, a data-name or exact label text.
 - The brief's data line is the list the check ticks: draw every item on it. Labels use the text's words and the brief's values, copied, never rounded, merged or invented. Every figure keeps the brief's palette and canvas width, meaning the same thing in each. Derive each height from its bands (svg-geometry.md §2, H last), at most the brief's ceiling; content that needs more is a refusal.
 

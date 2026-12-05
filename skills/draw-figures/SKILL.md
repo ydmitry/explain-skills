@@ -107,6 +107,7 @@ The two numbers are house style. They come from the figures that were picked in 
 - **Its `aria-label` is the mark's sentence.** When you change the mark, change the label and the brief with it; the check compares the three.
 - **A mark that draws a number carries it:** `data-value="620"` on a bar, with `data-of` for a share of a whole. The check then compares the drawing with its numbers.
 - **The hint carries its words:** `data-hint="only on a miss"` on the line, the bar or the shape that shows that part of the claim. A figure whose shape already shows the whole claim says `data-hint="none"` on its `<svg>`. The check lists a figure with neither as `WARN no-hint`.
+- **The steps of a sequence carry their number:** `data-step="1"` on the first step, `data-step="2"` on the next. The check then compares the numbers with where the steps stand, and lists a `small flow` or a `swimlane` with none as `WARN no-steps`.
 - **Its ids and its style rules start with its own id,** so several figures can stand inline in one page.
 
 `place` leaves a file that shows correctly wherever a browser draws it: on GitHub, in an editor's preview, in a page. Where an image is needed, as in a chat message or an issue tracker, use the pictures that `preview` writes. They are saved at twice the drawn size, so a figure 400 wide is a picture about 800 pixels wide: where the place lets you set a width, as GitHub does with `<img width="400">`, give the drawn one.

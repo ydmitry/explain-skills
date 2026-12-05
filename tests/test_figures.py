@@ -507,6 +507,82 @@ if __name__ == "__main__":
     unittest.main()
 
 
+
+class StepMark(Folder):
+    """The steps of a sequence are numbered in the file, so the check can compare their order with where they stand."""
+    CLAIM3 = "A request is parsed, then checked, then stored."
+    TEXT3 = f"# Title\n\nA request is parsed, then checked, then stored.\n\nFigure: {CLAIM3}\n"
+    SVG3 = f'''<svg xmlns="http://www.w3.org/2000/svg" id="fig-1" viewBox="0 0 400 200" role="img" data-hint="none" aria-label="{CLAIM3}">
+  <defs><style>#fig-1 .lbl {{ font-size: 12px; }}</style></defs>
+  STEPS
+</svg>
+'''
+    BRIEF3 = f"# Figure brief: text.md\n\ntext: text.md\ncanvas: 400 wide\npalette: none\n\n## fig-1\nclaim: {CLAIM3}\nshape: SHAPE\ndata: parsed, checked, stored (text.md:3)\nconstraints: none\n"
+    WORDS = ("parsed", "checked", "stored")
+
+    def box(self, word, x, y, step=None, tag="rect"):
+        mark = f' data-step="{step}"' if step is not None else ""
+        return (f'<g{mark}><rect x="{x}" y="{y}" width="80" height="30" style="fill:var(--bg); stroke:var(--border)"/>'
+                f'<text class="lbl" x="{x + 6}" y="{y + 20}">{word}</text></g>')
+
+    def fig(self, steps, shape="small flow"):
+        self.text.write_text(self.TEXT3)
+        self.draw(self.SVG3.replace("STEPS", "\n  ".join(steps)), self.BRIEF3.replace("SHAPE", shape))
+        return self.check()
+
+    def row(self, numbers, at=((20, 40), (150, 40), (280, 40))):
+        return [self.box(w, x, y, n) for w, (x, y), n in zip(self.WORDS, at, numbers)]
+
+    def test_a_flow_with_no_step_numbered_is_a_warning(self):
+        code, out = self.fig(self.row((None, None, None)))
+        self.assertEqual(code, 0)
+        self.assertIn("WARN fig-1: no-steps", out)
+
+    def test_a_shape_line_that_goes_on_after_the_name_is_still_a_sequence(self):
+        code, out = self.fig(self.row((None, None, None)), shape="swimlane (three lanes, time to the right)")
+        self.assertIn("WARN fig-1: no-steps", out)
+
+    def test_steps_numbered_from_left_to_right_pass(self):
+        code, out = self.fig(self.row((1, 2, 3)))
+        self.assertNotIn("step", out)
+
+    def test_steps_numbered_from_top_to_bottom_pass(self):
+        code, out = self.fig(self.row((1, 2, 3), at=((20, 20), (20, 80), (20, 140))))
+        self.assertNotIn("step", out)
+
+    def test_steps_in_two_rows_read_like_lines_of_text(self):
+        code, out = self.fig(self.row((1, 2, 3), at=((20, 20), (150, 20), (20, 100))))
+        self.assertNotIn("step", out)
+
+    def test_lanes_that_go_up_and_down_while_time_runs_right_pass(self):
+        code, out = self.fig(self.row((1, 2, 3), at=((20, 100), (150, 20), (280, 100))), shape="swimlane")
+        self.assertNotIn("step", out)
+
+    def test_a_step_that_stands_before_the_one_it_follows_is_a_warning_that_names_both(self):
+        code, out = self.fig(self.row((1, 3, 2)))
+        self.assertEqual(code, 0)
+        self.assertIn("WARN fig-1: step-order", out)
+        self.assertIn("step 3 stands before step 2", out)
+
+    def test_a_group_moved_by_its_transform_is_placed_where_it_is_drawn(self):
+        moved = [self.box("parsed", 0, 0, 1).replace("<g ", '<g transform="translate(280 40)" '),
+                 self.box("checked", 150, 40, 2), self.box("stored", 20, 40, 3)]
+        code, out = self.fig(moved)
+        self.assertIn("WARN fig-1: step-order", out)
+
+    def test_numbers_with_a_gap_or_a_repeat_are_a_warning(self):
+        for numbers in ((1, 2, 2), (1, 2, 4), (1, "two", 3)):
+            code, out = self.fig(self.row(numbers))
+            self.assertIn("WARN fig-1: step-number", out, numbers)
+
+    def test_a_shape_that_is_no_sequence_needs_no_steps(self):
+        code, out = self.fig(self.row((None, None, None)), shape="labeled anatomy")
+        self.assertNotIn("step", out)
+
+    def test_steps_marked_in_any_shape_are_still_compared(self):
+        code, out = self.fig(self.row((2, 1, 3)), shape="one-off metaphor")
+        self.assertIn("WARN fig-1: step-order", out)
+
 class ReferenceExamples(unittest.TestCase):
     """Every whole figure a reference shows passes the check it teaches."""
 

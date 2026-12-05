@@ -369,6 +369,74 @@ def hint_findings(root, allowed_w) -> list:
     return out
 
 
+SEQUENCES = ("small flow", "swimlane")   # shapes whose steps stand in an order
+
+
+def centre(el):
+    """Where a drawn thing stands, as (x, y): the middle of a box, a circle or a line, the start of a text, the mean
+    of what a group holds, each moved by its own translate(); None when it has no place."""
+    tag, n = local(el.tag), lambda k: number(el.get(k)) or 0.0
+    if tag == "rect":
+        p = (n("x") + n("width") / 2, n("y") + n("height") / 2)
+    elif tag in ("circle", "ellipse"):
+        p = (n("cx"), n("cy"))
+    elif tag == "line":
+        p = ((n("x1") + n("x2")) / 2, (n("y1") + n("y2")) / 2)
+    elif tag == "text":
+        p = (n("x"), n("y"))
+    else:
+        inner = [c for c in (centre(child) for child in el) if c]
+        shapes = [c for child in el for c in [centre(child)] if c and local(child.tag) != "text"]
+        inner = shapes or inner
+        if not inner:
+            return None
+        p = (sum(x for x, _ in inner) / len(inner), sum(y for _, y in inner) / len(inner))
+    dx, dy = shift(el)
+    return p[0] + dx, p[1] + dy
+
+
+def shift(el):
+    m = re.search(r"translate\(\s*(-?[\d.]+)(?:[\s,]+(-?[\d.]+))?", el.get("transform") or "")
+    return (float(m.group(1)), float(m.group(2) or 0)) if m else (0.0, 0.0)
+
+
+def step_findings(root, shape) -> list:
+    """The steps of a sequence carry data-step with their number, and going up the numbers the steps stand one way:
+    to the right, or down, or like lines of text. Every finding is a WARN."""
+    out, parents = [], {c: p for p in root.iter() for c in p}
+    marked = [el for el in root.iter() if el is not root and el.get("data-step") is not None]
+    if not marked:
+        named = next((q for q in SEQUENCES if shape.lower().startswith(q)), None)
+        if named:
+            out.append(("WARN", "no-steps", f"the shape is {named} and no step is numbered: put data-step on each step, "
+                        'in the order they happen (data-step="1" on the first)'))
+        return out
+    raw = [" ".join(el.get("data-step").split()) for el in marked]
+    if any(not r.isdigit() for r in raw) or sorted(int(r) for r in raw) != list(range(1, len(raw) + 1)):
+        out.append(("WARN", "step-number", f"data-step holds {', '.join(raw)}: number the steps 1 to {len(raw)}, each once"))
+        return out
+    placed = []
+    for el in sorted(marked, key=lambda e: int(e.get("data-step"))):
+        at, up = centre(el), parents.get(el)
+        while at and up is not None:
+            dx, dy = shift(up)
+            at, up = (at[0] + dx, at[1] + dy), parents.get(up)
+        if at is None:
+            return out
+        placed.append(at)
+    tol = 1.5
+    right = lambda a, b: b[0] >= a[0] - tol                                        # noqa: E731
+    reads = lambda a, b: b[1] > a[1] + tol or (abs(b[1] - a[1]) <= tol and b[0] > a[0])   # noqa: E731
+    pairs = list(zip(placed, placed[1:]))
+    if all(right(a, b) for a, b in pairs) and placed[-1][0] > placed[0][0] + tol or all(reads(a, b) for a, b in pairs):
+        return out
+    back = [i for i, (a, b) in enumerate(pairs, 1) if not right(a, b)]
+    bad = back[0] if back else next(i for i, (a, b) in enumerate(pairs, 1) if not reads(a, b))
+    out.append(("WARN", "step-order", f"step {bad + 1} stands before step {bad}: going up the numbers the steps stand one way, "
+                "to the right or down, so move the step or change its number"))
+    return out
+
+
 def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
     """What the source of one figure file shows, as (tier, where, type, detail)."""
     fid, out = mark["id"], []
@@ -505,6 +573,8 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
     for tier, kind, detail in value_findings(root, allowed_n, (block or {}).get("shape", "").strip().strip("`")):
         out.append((tier, fid, kind, detail))
     for tier, kind, detail in hint_findings(root, allowed_w):
+        out.append((tier, fid, kind, detail))
+    for tier, kind, detail in step_findings(root, (block or {}).get("shape", "").strip().strip("`")):
         out.append((tier, fid, kind, detail))
     return out
 
