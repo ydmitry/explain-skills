@@ -25,6 +25,14 @@ claude plugin marketplace add ydmitry/explain-skills
 claude plugin install explain@explain-skills
 ```
 
+Or with the [`skills`](https://skills.sh) CLI, which copies the skills in without the plugin:
+
+```
+npx skills add ydmitry/explain-skills
+```
+
+Installed this way the skills have no `explain:` prefix: `/cold-read`, `/explain-well`. `npx skills add ydmitry/explain-skills --list` shows all twelve, and `--skill <name>` installs one.
+
 The skills are then `/explain:skimmable-writing`, `/explain:deslop-prose`, `/explain:keep-sources`, `/explain:check-sources`, `/explain:cold-read`, `/explain:draw-figures` and `/explain:render-page`. Claude also picks one up by itself when a request fits its description. `/explain:explain-well` runs them all in order, and only you can call it. `/explain:show-well` does the same and always ends with the page. `/explain:slide-writing` and `/explain:render-presentation` are for slides, and `/explain:present-well` runs the whole chain to a presentation.
 
 To use one without the plugin, copy its folder from `skills/` into `~/.claude/skills/`. **The scripts need Python 3 and nothing else.** Three of them, in `draw-figures`, `render-page` and `render-presentation`, also measure in a headless browser when the `playwright` package is installed, and say so when it is not.
