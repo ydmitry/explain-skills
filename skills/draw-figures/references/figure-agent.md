@@ -1,5 +1,5 @@
-> **Use when** a text has four or more `Figure:` marks to draw and your harness can start a subagent: one agent
-> then draws them all from the brief while you go on with other work. With fewer marks, or with no subagent
+> **Use when** your harness can start a subagent and either you are its small, fast model, or a text has four or
+> more `Figure:` marks to draw: one agent then draws them all from the brief. Otherwise, or with no subagent
 > tool, draw them yourself as `SKILL.md`, "Draw what is marked", says.
 >
 > **In this file:** §1 when to delegate · §2 the route step by step · §3 the brief template · §4 the drawing
@@ -20,11 +20,12 @@ You, the session that writes the text, hand ONE subagent the brief and get back 
 
 | Situation | Route |
 |---|---|
-| four or more marks, and you can start a subagent | **delegate**: §2 |
-| three marks or fewer | **inline**: the brief, spawn and check round trip costs more than the reading it saves |
+| you are your tool's small, fast model (in Claude Code: Haiku), and it can start a subagent on the next model up | **delegate, to an agent on that model** (in Claude Code: Sonnet), however few the marks: §2 |
+| another model, four or more marks, and you can start a subagent | **delegate**: §2 |
+| another model, three marks or fewer | **inline**: the brief, spawn and check round trip costs more than the reading it saves |
 | no subagent tool | **inline** |
 
-**Inline is the default:** you draw the figures yourself, as `SKILL.md`, "Draw what is marked", says. Delegation keeps the drawing references out of your context and leaves you free while the agent draws.
+**On a model that is not its tool's small one, inline is the default:** you draw the figures yourself, as `SKILL.md`, "Draw what is marked", says. Delegation keeps the drawing references out of your context and leaves you free while the agent draws.
 
 **The inline route:** read `references/svg-figures.md` from the top to its `## ON DEMAND` heading, then `references/svg-color.md` and `references/svg-geometry.md` whole, then, per shape, only the `###` section of `references/svg-shapes.md` its S3 table names; `svg-repair.md` on a finding of the check, `svg-refine.md` when a figure looks generic. Draw each figure file yourself, then check, look and place as §2 steps 5 and 7 do.
 
@@ -113,13 +114,15 @@ Rings and arc gauges (an `n-of-m fill` maps to one), freehand curves and radial 
 
 **One agent draws every figure, so pick its model for the hardest figure in the brief,** or draw that one figure inline.
 
+**The agent never runs on a tool's small model.** When you are that model, name the next model up in the call of the subagent tool: in Claude Code, `model: "sonnet"`. An agent started with no model runs on yours. A model that is not the small one starts no stronger agent for the drawing.
+
 ## 6. When it fails
 
-- **The agent crashed, timed out or returned without some figure files** (the check reports each mark with no figure): draw the missing figures on the inline route (§1) into the same folder, then §2 from step 5. Only then do you read the drawing references, and only for those figures.
+- **The agent crashed, timed out or returned without some figure files** (the check reports each mark with no figure): when you are the small model, start a new agent on the next model up once for the missing figures; otherwise, and when that one fails too, draw the missing figures on the inline route (§1) into the same folder, then §2 from step 5. Only then do you read the drawing references, and only for those figures.
 - **A refusal.** Missing data: fix the brief and re-send that figure once. A claim the shape cannot hold: give the claim as a sentence, a list or a table in the text, or drop it. Never draw the substitute the agent declined.
 - **Problems left after two feedback rounds:** draw that figure inline (match its findings in `svg-repair.md` PATTERN → FIX) or give the claim as a table in the text. A failing ring, freehand or radial figure is regenerated with a stronger model, not patched.
 - **Whenever a marked claim leaves the figures** for a sentence, a list or a table, keep the text and the figures folder in line: delete its mark, its block of the brief and its `fig-N.svg`. The marks after it are numbered anew: `FIGS marks TEXT` lists the file each one now gets, and those files and the ids inside them are renamed to match.
 
 ## 7. Cost
 
-This route is not measured in this form.
+A figure drawn by a Sonnet maker cost about $0.31 where a Haiku maker's cost about $0.02, measured on 80 figures each for texts with one mark. The route through a subagent is not measured in this form.
