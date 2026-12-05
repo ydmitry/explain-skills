@@ -68,8 +68,10 @@ Every figure is one file, `fig-N.svg`, in the text's figures folder: one `<svg>`
 
 ```xml
 <!-- viewBox, no width/height; role="img"; the aria-label IS the mark's sentence, word for word;
-     the id is the figure's id, and every other id starts with it -->
-<svg xmlns="http://www.w3.org/2000/svg" id="fig-1" viewBox="0 0 720 200" role="img"
+     the id is the figure's id, and every other id starts with it;
+     data-hint="none" because the two zones already show the whole claim: with a hint drawn, the attribute
+     stands on that drawn thing instead, with the words of the text it shows -->
+<svg xmlns="http://www.w3.org/2000/svg" id="fig-1" viewBox="0 0 720 200" role="img" data-hint="none"
      aria-label="A kebab-case skill name with a real description passes the frontmatter check, while an underscored name with a TODO description is rejected before it can register.">
   <!-- edges: good.B → pass.T | bad.B → fail.T -->
   <defs>
@@ -159,6 +161,14 @@ Every word in it (`PASSES`, `REJECTED`, `name:`, `TODO`, `pass`, `fail`) stands 
 
 Bars on a second, different scale in the same figure get `data-scale="name"`, the same name on each of them. A point on a line, a slope and an area carry no `data-value`: the check does not measure them, and the look at the picture does.
 
+### The hint carries its words
+
+**The drawn thing that shows what the plain shape leaves out says which part of the claim it shows,** in an attribute the reader never sees: `data-hint="only on a miss"` on the gate, `data-hint="never reaches"` on the crossed line, `data-hint="planned"` on the hollow second bar. The words are the text's.
+
+- **It stands on a drawn thing:** a line, a bar, a shape, or the `<g>` that holds them. On a `<text>`, or on a group of words only, the check lists `hint-is-words`.
+- **A figure whose shape shows the whole claim says so:** `data-hint="none"` on the `<svg>`, and on nothing inside it.
+- **A figure with neither is listed as `WARN no-hint`.** Mark the thing, or draw it first when the figure has none.
+
 ### The defining move
 
 What makes this more than a generic diagram:
@@ -237,7 +247,7 @@ A `shape: the Gap` brief renders as two states on a shared baseline, split by a 
   <line x1="360" y1="36" x2="360" y2="184" style="stroke:var(--muted-line)" stroke-dasharray="4 4"/><!-- the Gap -->
   <rect x="130" y="98" width="70" height="72"  rx="4" data-value="60" style="fill:var(--muted)"/><!-- before: 60% -->
   <rect x="520" y="56" width="70" height="114" rx="4" data-value="95" style="fill:var(--ok)"/><!-- after: 95% -->
-  <line x1="210" y1="92" x2="512" y2="60" style="stroke:var(--muted)" marker-end="url(#fig-2-rise)"/><!-- the movement -->
+  <line x1="210" y1="92" x2="512" y2="60" data-hint="rose" style="stroke:var(--muted)" marker-end="url(#fig-2-rise)"/><!-- the movement, marked as the hint -->
 </svg>
 ```
 

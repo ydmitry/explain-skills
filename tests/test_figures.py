@@ -109,7 +109,7 @@ class Brief(Folder):
 
 class Check(Folder):
     def test_a_complete_figure_passes(self):
-        self.draw()
+        self.draw(GOOD.replace('role="img"', 'role="img" data-hint="none"', 1))
         code, out = self.check()
         self.assertEqual(code, 0, out)
         self.assertEqual(self.last(out), "OK: nothing to fix. Checked: 1 mark, sizes not measured.")
@@ -441,6 +441,66 @@ class Scans(Folder):
         self.draw(brief=BRIEF.replace("shape: the Gap", "shape: pie"), svg=GOOD.replace(' data-value="3" data-of="8"', "").replace(' data-value="8" data-of="8"', ""))
         code, out = self.check()
         self.assertIn("values-not-marked", out)
+
+
+class HintMark(Folder):
+    """The drawn thing that shows what the plain shape leaves out is marked in the file, so the check can say
+    when a figure has none."""
+    TEXT2 = "# Title\n\nThe app never reaches the database.\n\nFigure: The app never reaches the database, the cache answers.\n"
+    CLAIM2 = "The app never reaches the database, the cache answers."
+    SVG2 = f'''<svg xmlns="http://www.w3.org/2000/svg" id="fig-1" viewBox="0 0 320 120" role="img" aria-label="{CLAIM2}">
+  <defs><style>#fig-1 .lbl {{ font-size: 12px; }}</style></defs>
+  <rect x="24" y="40" width="80" height="30" style="fill:var(--bg); stroke:var(--border)"/>
+  <text class="lbl" x="30" y="60">app</text>
+  <rect x="216" y="40" width="80" height="30" style="fill:var(--bg); stroke:var(--border)"/>
+  <text class="lbl" x="222" y="60">database</text>
+  HINT
+</svg>
+'''
+    BRIEF2 = f"# Figure brief: text.md\n\ntext: text.md\ncanvas: 320 wide\npalette: --error never\n\n## fig-1\nclaim: {CLAIM2}\nshape: zones-with-wall\ndata: app, database, cache (text.md:3)\nconstraints: none\n"
+    CROSS = '<g data-hint="never reaches"><line x1="104" y1="55" x2="216" y2="55" style="stroke:var(--error); stroke-dasharray:4 4"/><path d="M152 47 L168 63 M168 47 L152 63" style="stroke:var(--error); fill:none"/></g>'
+
+    def fig(self, hint, root=""):
+        self.text.write_text(self.TEXT2)
+        svg = self.SVG2.replace("HINT", hint)
+        if root:
+            svg = svg.replace('role="img"', f'role="img" {root}')
+        self.draw(svg, self.BRIEF2)
+        return self.check()
+
+    def test_a_figure_with_nothing_marked_as_the_hint_is_a_warning(self):
+        code, out = self.fig("")
+        self.assertEqual(code, 0)
+        self.assertIn("WARN fig-1: no-hint", out)
+
+    def test_a_drawn_thing_marked_with_words_of_the_text_passes(self):
+        code, out = self.fig(self.CROSS)
+        self.assertNotIn("hint", out)
+
+    def test_a_figure_that_says_its_shape_shows_the_whole_claim_passes(self):
+        code, out = self.fig("", root='data-hint="none"')
+        self.assertNotIn("hint", out)
+
+    def test_a_hint_on_words_alone_is_a_warning(self):
+        code, out = self.fig('<text class="lbl" x="120" y="30" data-hint="never reaches">never reaches</text>')
+        self.assertIn("WARN fig-1: hint-is-words", out)
+
+    def test_a_group_that_holds_only_words_is_a_warning(self):
+        code, out = self.fig('<g data-hint="never reaches"><text class="lbl" x="120" y="30">never reaches</text></g>')
+        self.assertIn("WARN fig-1: hint-is-words", out)
+
+    def test_a_hint_that_does_not_say_what_it_shows_is_a_warning(self):
+        code, out = self.fig(self.CROSS.replace('data-hint="never reaches"', 'data-hint=""'))
+        self.assertIn("WARN fig-1: hint-unnamed", out)
+
+    def test_a_hint_named_in_words_the_text_does_not_have_is_a_warning(self):
+        code, out = self.fig(self.CROSS.replace('data-hint="never reaches"', 'data-hint="blocked forever"'))
+        self.assertIn("WARN fig-1: hint-new-words", out)
+        self.assertIn("blocked", out)
+
+    def test_none_on_the_root_beside_a_marked_thing_is_a_warning(self):
+        code, out = self.fig(self.CROSS, root='data-hint="none"')
+        self.assertIn("WARN fig-1: hint-unclear", out)
 
 
 if __name__ == "__main__":

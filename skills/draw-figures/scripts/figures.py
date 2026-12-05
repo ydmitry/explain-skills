@@ -335,6 +335,40 @@ def value_findings(root, allowed_n, shape) -> list:
     return out
 
 
+DRAWN = ("line", "path", "rect", "circle", "ellipse", "polygon", "polyline", "use")
+
+
+def hint_findings(root, allowed_w) -> list:
+    """The drawn thing that shows what the plain shape leaves out carries data-hint with the words of the text it
+    shows; a figure whose shape shows the whole claim says data-hint="none" on its root. Every finding is a WARN."""
+    out = []
+    marked = [el for el in root.iter() if el is not root and el.get("data-hint") is not None]
+    whole = (root.get("data-hint") or "").strip().lower()
+    if root.get("data-hint") is not None and whole != "none":
+        out.append(("WARN", "hint-unclear", 'data-hint on the <svg> says only "none": put the attribute on the drawn thing itself'))
+    if whole == "none" and marked:
+        out.append(("WARN", "hint-unclear", 'the <svg> says data-hint="none" and a thing inside is marked as the hint: keep one of the two'))
+    if not marked and root.get("data-hint") is None:
+        out.append(("WARN", "no-hint", "nothing is marked as the hint: put data-hint on the drawn thing that shows the part of the "
+                    'claim the plain shape leaves out, with the words of the text it shows (data-hint="only on a miss"), '
+                    'or put data-hint="none" on the <svg> when the shape shows the whole claim'))
+    for el in marked:
+        tag, value = local(el.tag), " ".join(el.get("data-hint").split())
+        what = f'<{tag} data-hint="{value[:40]}">'
+        if tag not in DRAWN and not any(local(c.tag) in DRAWN for c in el.iter()):
+            out.append(("WARN", "hint-is-words", f"{what} holds no drawn thing: words alone are not a hint, so mark the line, "
+                        "the bar or the shape that shows it"))
+        if not value:
+            out.append(("WARN", "hint-unnamed", f"<{tag} data-hint> does not say what it shows: write the words of the text, "
+                        'as in data-hint="only on a miss"'))
+        elif value.lower() == "none":
+            out.append(("WARN", "hint-unclear", f'{what}: "none" stands on the <svg> only'))
+        elif tokens(value)[0] - allowed_w:
+            out.append(("WARN", "hint-new-words", f"{what}: neither the text nor the brief has: "
+                        f"{', '.join(sorted(tokens(value)[0] - allowed_w))}"))
+    return out
+
+
 def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
     """What the source of one figure file shows, as (tier, where, type, detail)."""
     fid, out = mark["id"], []
@@ -469,6 +503,8 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
     if numbers - allowed_n:
         problem("new-numbers", f"neither the text nor the brief has: {', '.join(sorted(numbers - allowed_n))}")
     for tier, kind, detail in value_findings(root, allowed_n, (block or {}).get("shape", "").strip().strip("`")):
+        out.append((tier, fid, kind, detail))
+    for tier, kind, detail in hint_findings(root, allowed_w):
         out.append((tier, fid, kind, detail))
     return out
 

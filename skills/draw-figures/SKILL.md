@@ -96,6 +96,7 @@ In the brief, what stands in parentheses is the pointer to the place: it allows 
 - **A label is a few words:** seven at most, and about twenty on the whole figure. The check lists a longer label and a fuller figure as a `WARN`.
 - **What needs a sentence stays in the text** beside the figure, where the mark's line already says it.
 - **A part of the idea that the plain shapes do not show gets something that shows it:** a crossed line where nothing passes, a second bar for the plan, a place outside the group. A drawn hint scans faster than a phrase.
+- **That drawn thing is marked in the file,** so the check can say when a figure has none: `data-hint="never reaches"` on the crossed line, with the words of the text it shows.
 
 The two numbers are house style. They come from the figures that were picked in a blind look at drawn figures, not from a study.
 
@@ -105,6 +106,7 @@ The two numbers are house style. They come from the figures that were picked in 
 - **It names no colour.** Fills and strokes read tokens such as `var(--ok)` and `var(--text)`, so the figure follows a light and a dark screen. `place` writes the palette into the file.
 - **Its `aria-label` is the mark's sentence.** When you change the mark, change the label and the brief with it; the check compares the three.
 - **A mark that draws a number carries it:** `data-value="620"` on a bar, with `data-of` for a share of a whole. The check then compares the drawing with its numbers.
+- **The hint carries its words:** `data-hint="only on a miss"` on the line, the bar or the shape that shows that part of the claim. A figure whose shape already shows the whole claim says `data-hint="none"` on its `<svg>`. The check lists a figure with neither as `WARN no-hint`.
 - **Its ids and its style rules start with its own id,** so several figures can stand inline in one page.
 
 `place` leaves a file that shows correctly wherever a browser draws it: on GitHub, in an editor's preview, in a page. Where an image is needed, as in a chat message or an issue tracker, use the pictures that `preview` writes. They are saved at twice the drawn size, so a figure 400 wide is a picture about 800 pixels wide: where the place lets you set a width, as GitHub does with `<img width="400">`, give the drawn one.
@@ -113,7 +115,7 @@ The two numbers are house style. They come from the figures that were picked in 
 
 A last line that starts with `OK` means each mark has a figure with its sentence as the label, no colour is typed, no label holds a new word or number, every mark that carries its number is drawn in proportion to it, and nothing measured collides or leaves the canvas.
 
-**It does not show that the figure argues its claim.** Only the look at the picture in step 6 does.
+**It does not show that the figure argues its claim,** nor that the thing marked as the hint shows what its words say. Only the look at the picture in step 6 does.
 
 Without the `playwright` package the check measures nothing and says so. Then say in your report that the geometry was not measured.
 
