@@ -126,7 +126,7 @@ The page adds a list of its sections and two switches. One follows a light or a 
 
 **One command that runs the seven skills in order on a text someone will rely on.** It holds the order, when a step is skipped and when to stop, and it repeats no rule of the other skills.
 
-The two readers run after every other edit, each at most twice. The report then shows the line each step printed, what the readers found, and what is still open. Claude never starts it on its own: you call it as `/explain:explain-well`.
+The two readers run after every other edit, each at most twice. The report then says in plain words what stands behind the text, what the readers found, and what is still open. Claude never starts it on its own: you call it as `/explain:explain-well`.
 
 It is not measured.
 
