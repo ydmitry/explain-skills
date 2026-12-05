@@ -64,6 +64,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/sources.py snap FOLDER errors-1405 --image /
 - **After the context was summarised,** run `list` before anything else. The summary is a retelling; the rows are the record.
 - **When a fact turns out wrong, or its source changed,** run `drop FOLDER s04 --why "the config was edited"` and add the new row. A dropped row stays in the file.
 - **Before the text is handed over,** run `check FOLDER` until its last line starts with `OK`. It looks every quote up again.
+- **Then see that the facts carry their pointers:** `python3 ${CLAUDE_SKILL_DIR}/scripts/sources.py pointers FOLDER TEXT`. For each row whose fact the text states, it looks in that section for the row's web address or file name, and lists a fact without one as `WARN no-pointer`, with the address to add. A source with no address, such as what someone said, asks for none.
 
 ## What a clean check does not show
 
