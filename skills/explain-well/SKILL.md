@@ -22,6 +22,8 @@ One command for a text someone will rely on: a report, findings, a write-up, a R
 | 5 | After the readers, when the text has a `Figure:` line | `draw-figures` | `figures.py check` prints `problems=0`, and each picture was looked at |
 | 6 | Last, only when a page is asked for | `render-page` | `page_check.py` prints `problems=0` |
 
+**One command runs the checks of steps 1 to 3:** `python3 ${CLAUDE_SKILL_DIR}/scripts/explain_check.py TEXT --sources FOLDER`. It prints what each check lists and a last line that starts `OK` or `FIX`. Run it after the sentence pass, fix what it lists, and run it again until that line starts `OK`. Leave `--sources` out when there is no folder.
+
 **Every edit comes before the readers.** They read the text as it will be shown, `Figure:` lines included, so the two can be dispatched at the same time. Steps 5 and 6 add no sentence: a figure's labels come from the text, and the page is the text.
 
 ## Where to start
@@ -48,7 +50,7 @@ What only this chat holds goes into a notes file first, and that file is one of 
 ## After a read
 
 1. Fix what blocks: a counted contradiction from `check-sources`, or a condition of `cold-read` that holds.
-2. Run the form check of step 2 and the scan of `deslop-prose` again on the changed text. Do not run its `check` again: it compares with the copy from before the sentence pass, and a fix for a reader adds what that pass may not.
+2. Run the one command again with `--after-read`. It leaves the comparison of `deslop-prose` out: that compares with the copy from before the sentence pass, and a fix for a reader adds what that pass may not.
 3. Dispatch a new reader for each read that blocked. Dispatch a new `check-sources` reader as well whenever a fix added or changed a statement of fact.
 4. **Two reads at most for each reader,** four in all. Stop then, whatever the second read says.
 
