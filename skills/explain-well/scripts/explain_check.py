@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""The checks of steps 1 to 3 of explain-well in one command: python3 explain_check.py TEXT [--sources FOLDER] [--after-read]
+
+Runs, on the text as it stands: the form check of skimmable-writing, the scan of deslop-prose, its comparison with
+the copy from before the sentence pass (when `prose_check.py start` made one), and, with --sources, the check of a
+keep-sources folder. Prints what each one lists, then one line for each check, then a last line that starts OK or
+FIX and names the checks that still list something. Exit 0 when none does.
+
+--after-read leaves the comparison with the copy out: a fix for a reader adds what the sentence pass may not.
+"""
+import subprocess
+import sys
+from pathlib import Path
+
+SKILLS = Path(__file__).resolve().parents[2]
+
+
+def run(script: str, *args) -> tuple:
+    done = subprocess.run([sys.executable, str(SKILLS / script), *map(str, args)], capture_output=True, text=True)
+    return done.returncode, (done.stdout + done.stderr).strip()
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    after = "--after-read" in args
+    sources = args[args.index("--sources") + 1] if "--sources" in args else None
+    files = [a for i, a in enumerate(args) if not a.startswith("--") and (i == 0 or args[i - 1] != "--sources")]
+    if len(files) != 1:
+        print(__doc__)
+        return 2
+    text = Path(files[0])
+    lines, failed, ran = [], [], []
+
+    def step(name, code, out, show=True):
+        ran.append(name)
+        if code:
+            failed.append(name)
+        if show and out and (code or name == "tells"):
+            print(f"--- {name}\n{out}")
+        lines.append(f"{name}: {'something to fix, listed above' if code else 'nothing to fix'}")
+
+    step("form", *run("skimmable-writing/scripts/skim_check.py", text))
+    code, out = run("deslop-prose/scripts/prose_check.py", "scan", text)
+    print(f"--- tells (a listed line may be fine)\n{out}")
+    if after:
+        lines.append("sentences: not checked after a read")
+    else:
+        code, out = run("deslop-prose/scripts/prose_check.py", "check", text)
+        if "start" in out and ("no copy" in out.lower() or "missing" in out.lower() or "not found" in out.lower()):
+            lines.append("sentences: not checked, no copy from before the sentence pass")
+        else:
+            step("sentences", code, out)
+    if sources:
+        step("sources", *run("keep-sources/scripts/sources.py", "check", sources))
+    print("\n".join(lines))
+    checked = ", ".join(ran) + ("" if sources else "; no sources folder given")
+    print(f"FIX: {', '.join(failed)}. Checked: {checked}." if failed else f"OK: nothing to fix. Checked: {checked}.")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
