@@ -297,6 +297,8 @@ The drawing rules and the checks here were written after that start, and the pag
 cd tests && python3 -m unittest discover -s .
 ```
 
+**A change to a skill comes with a new version.** Claude Code keeps an installed plugin on its copy until `version` in `.claude-plugin/plugin.json` changes. So `test_plugin_version.py` fails when a file under `skills/` changed and the version did not.
+
 ## License
 
 MIT
