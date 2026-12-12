@@ -136,6 +136,8 @@ The page adds a list of its sections and two switches. One follows a light or a 
 
 **One command that runs the seven skills in order on a text someone will rely on.** It holds the order, when a step is skipped and when to stop, and it repeats no rule of the other skills.
 
+**Links, quotes, screenshots and figures go in without being asked.** Each section holds one idea, so `scripts/evidence.py` counts what backs each one and warns of a section that states a number with no link or no quote, and of a text of two sections or more with no figure. In 10 sessions on Sonnet over five tasks it took texts from 1.4 quotes to 6.5, from 12 links to 24 and from 1 text in 10 with a figure to 10 in 10, with as many facts kept.
+
 The two readers run after every other edit, each at most twice. The report then says in plain words what stands behind the text, what the readers found, and what is still open. Claude never starts it on its own: you call it as `/explain:explain-well`.
 
 It is not measured.
