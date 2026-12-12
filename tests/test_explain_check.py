@@ -88,6 +88,43 @@ class OneCommand(unittest.TestCase):
         self.assertIn("pointers: every stated fact points at its source", out)
         self.assertNotIn("warning", self.last(out))
 
+    def test_a_long_text_with_no_figure_is_a_warning_that_fails_nothing(self):
+        self.text.write_text(LONG_TEXT)
+        code, out = run(E, self.text)
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"WARN no-figure: \d+ sections and no `Figure:` line")
+        self.assertRegex(out, r"sections: \d+ warnings, listed above")
+        self.assertRegex(self.last(out), r"^OK: nothing to fix, \d+ warnings")
+
+    def test_a_long_text_with_a_figure_line_has_no_figure_warning(self):
+        self.text.write_text(LONG_TEXT.replace("## Part 2", "Figure: Part 1 comes before part 2.\n\n## Part 2"))
+        code, out = run(E, self.text)
+        self.assertNotIn("WARN no-figure", out)
+        self.assertRegex(out, r"Part 1\s+\d+\s+0\s+0\s+1\s+0")
+
+    def test_a_short_text_needs_no_figure(self):
+        self.text.write_text(GOOD)
+        code, out = run(E, self.text)
+        self.assertNotIn("WARN no-figure", out)
+        self.assertNotIn("warning", self.last(out))
+
+    def test_a_section_with_a_number_and_no_source_is_shown_and_fails_nothing(self):
+        self.text.write_text("# Report\n\n## Nobody was paged\n\n**The alert was off for 7 days.** " + " ".join(["word"] * 45) + ".\n")
+        code, out = run(E, self.text)
+        self.assertEqual(code, 0, out)
+        self.assertIn('WARN no-link section "Nobody was paged"', out)
+        self.assertIn('WARN no-quote section "Nobody was paged"', out)
+        self.assertIn("sections: 2 warnings, listed above", out)
+
+    def test_words_in_code_do_not_make_a_text_long(self):
+        self.text.write_text(GOOD + "\n```\n" + "x = 1\n" * 600 + "```\n")
+        code, out = run(E, self.text)
+        self.assertNotIn("WARN no-figure", out)
+
+
+PARAGRAPH = "**The point of this part.** " + " ".join(f"fact{i}" for i in range(38)) + ".\n\n"
+LONG_TEXT = "# Report\n\n" + "".join(f"## Part {k}\n\n" + PARAGRAPH * 4 for k in range(1, 5))
+
 
 if __name__ == "__main__":
     unittest.main()

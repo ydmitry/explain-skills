@@ -11,6 +11,19 @@ One command for a text someone will rely on: a report, findings, a write-up, a R
 
 **This skill owns the order, when a step is skipped and when to stop, and nothing else.** The rules of each step are in that step's skill. Load the skill when you reach its step and follow it. Nothing of it is repeated here.
 
+## Shown without being asked
+
+**The text shows what backs it, whether or not the request asks: links, quotes, screenshots and figures.** A request that names them gets no more than this. Write them in at step 2:
+
+| What | Where |
+|---|---|
+| A link to the source | in each section, beside each fact taken from a file or a page; a table of such facts gets a column of links |
+| A quote of the source's own words | in each section, beside the fact its point rests on |
+| A screenshot | beside each fact about what a screen showed, when the sources hold one |
+| A `Figure:` line | for each claim that `draw-figures` says to draw: go through the claims with it. A text of two sections or more has at least one: when no claim passes both of its tests, mark the claim the text's point rests on |
+
+**Each section holds one idea, so each one carries its own backing.** How each is written is in `skimmable-writing` and `draw-figures`.
+
 ## The order
 
 | Step | When | Skill | Done when |
@@ -25,6 +38,14 @@ One command for a text someone will rely on: a report, findings, a write-up, a R
 **One command runs the checks of steps 1 to 3:** `python3 ${CLAUDE_SKILL_DIR}/scripts/explain_check.py TEXT --sources FOLDER`. It prints what each check lists and a last line that starts `OK` or `FIX`. Run it after the sentence pass, fix what it lists, and run it again until that line starts `OK`. Leave `--sources` out when there is no folder.
 
 With `--sources` the command also lists as `WARN no-pointer` each fact that the text states with no link or path to its source: add the one it names, where the fact stands.
+
+**It also counts, for each `## ` section, the links, quotes, figures and pictures in it,** and warns:
+
+- `WARN no-link`: a section that states a number and points at no source. Add the link where the fact stands.
+- `WARN no-quote`: a section that states a number or points at a source, and shows none of its words. Quote the words its point rests on.
+- `WARN no-figure`: a text of two sections or more with no `Figure:` line. Mark the claim the text's point rests on, and draw it at step 5.
+
+Fix each warning, or leave it when the section has no source to show, such as a plan or an open question.
 
 **Every edit comes before the readers.** They read the text as it will be shown, `Figure:` lines included, so the two can be dispatched at the same time. Steps 5 and 6 add no sentence: a figure's labels come from the text, and the page is the text.
 
@@ -42,6 +63,7 @@ The writer reads the skill and the sources itself. So **the brief hands both ove
 You write one text. The reader: <who they are and what they will do with it>. They were not in this work.
 Asked for, in the user's words: <the request, copied>
 Read to the end, then follow: <the path of the SKILL.md of each step you hand over>
+Show what backs the text as the section "Shown without being asked" of <the path of this SKILL.md> says.
 Write from all of these: <the path of every source: the keep-sources folder, the files, the notes. A folder stands for all its files>
 Write to: <path>
 Reply with the path, the last line the step's check printed, and each kind of fact the sources hold that the text leaves out, with the reason.

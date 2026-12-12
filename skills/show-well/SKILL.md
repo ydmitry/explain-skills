@@ -19,7 +19,7 @@ One command for something to be shown as a page with figures. What was asked for
 
 | Step | In `explain-well` | Here |
 |---|---|---|
-| 2 | `draw-figures` may mark a claim | Go through the claims with `draw-figures` and mark each one it says to draw. A text where it finds none gets none: do not mark a claim to have a picture |
+| 2 | `draw-figures` marks the claims it says to draw, and at least one in a text of two sections or more | The same, and a short text gets one too: the claim its point rests on |
 | 5 | Runs when the text has a `Figure:` line | The same, and a line that `draw-figures` says not to draw is removed, not left undrawn |
 | 6 | Only when a page is asked for | Always. A `WARN` line of `page_check.py` is fixed, or listed as open |
 
