@@ -31,6 +31,8 @@ ABBREV = re.compile(r"(?i)\b(?:e\.g|i\.e|etc|vs|approx|incl|cf|ca|fig)\.$")
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
         ".webp": "image/webp", ".svg": "image/svg+xml"}
 SHRINK = 0.8  # a figure is shown at its drawn size down to this share of it, then it scrolls sideways
+ROW_LINKS, ROW_SHARE = 3, 0.5  # a paragraph or an item with this many links, which hold this share of its words, is a row of chips
+SEP = re.compile(r"(</a>)([,;·|/])(\s+)(?=<a )")
 INLINE = re.compile(
     r"(?P<code>(?P<cd>`+)(?P<ctext>.+?)(?P=cd))"
     r"|(?P<image>!\[[^\]]*\]\([^)]*\))"
@@ -70,7 +72,7 @@ class Page:
                 out.append(f'<a href="{html.escape(url)}">{self.inline(m.group("ltext"), line)}</a>')
             elif m.group("auto"):
                 url = m.group("aurl")
-                out.append(f'<a href="{html.escape(url)}">{html.escape(url.removeprefix("mailto:"), quote=False)}</a>')
+                out.append(f'<a class="url" href="{html.escape(url)}">{html.escape(url.removeprefix("mailto:"), quote=False)}</a>')
             elif m.group("note"):
                 self.error(line, f"a footnote ({m.group('note')}): say it in the text, a page has no footnotes")
             elif m.group("tag"):
@@ -176,7 +178,11 @@ class Page:
                 self.error(base + j, "a line of = or - right under text: put a blank line above a rule, write a heading with #")
             para = " ".join(l.strip() for l in lines[i:j])
             body = self.prose(para, no)
-            out.append(body if tight else f"<p>{body}</p>")
+            if link_row(para):
+                body = SEP.sub(r'\1<span class="sep">\2</span>\3', body)
+                out.append(f'<span class="links">{body}</span>' if tight else f'<p class="links">{body}</p>')
+            else:
+                out.append(body if tight else f"<p>{body}</p>")
             i = j
         return "\n".join(out)
 
@@ -300,6 +306,18 @@ def plain(md: str) -> str:
     md = re.sub(r"`+([^`]*)`+", r"\1", md)
     md = re.sub(r"(\*\*|__)(.+?)\1", r"\2", md)
     return " ".join(md.split())
+
+
+def link_row(md: str) -> bool:
+    """True when a paragraph or an item is mostly links: a list of sources, say. Its links are then shown as chips."""
+    inside, n = [], 0
+    for m in INLINE.finditer(md):
+        if m.group("link") or m.group("auto"):
+            n += 1
+            inside += re.findall(r"[^\W_]+", plain(m.group("ltext") or m.group("aurl")))
+    if n < ROW_LINKS:
+        return False
+    return len(inside) >= ROW_SHARE * len(re.findall(r"[^\W_]+", plain(md)))
 
 
 def first_sentence_end(s: str):

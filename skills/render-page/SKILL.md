@@ -32,6 +32,9 @@ When the renderer prints `ERROR line N`, it wrote no page. Fix that line of the 
 |---|---|
 | the title and the text | the Markdown, word for word |
 | each figure, with its claim above it | `fig-N.svg` and the mark's sentence |
+| links in the colour of the text, with a soft underline that turns to the accent under a finger or a mouse | the text's links |
+| a row of chips for a line that is mostly links, such as a list of sources: three links or more that hold half its words | the same links; the commas between them are hidden |
+| a bare web address on one line, cut with dots where the line ends | the address in angle brackets |
 | a list of the sections | the `## ` headings |
 | a switch named Skim | dims everything but headings, bold text and first sentences |
 | a switch for a light or a dark screen | follows the system until the reader picks |

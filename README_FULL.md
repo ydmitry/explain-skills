@@ -128,6 +128,8 @@ It ships `scripts/figures.py`:
 
 The page adds a list of its sections and two switches. One follows a light or a dark screen. The other dims everything but headings, bold text and first sentences, which is the skim view of `skimmable-writing` on the page itself.
 
+**A text with many links stays readable.** Links take the colour of the text with a soft underline, so a paragraph with several of them does not turn blue. A line that is mostly links, such as a list of sources, becomes a row of chips that a thumb can hit, and a bare web address keeps to one line.
+
 `scripts/page_check.py` confirms that the page is the render of the text as it is now and that its words are the text's words. With `playwright` it also confirms that nothing is wider than a phone's screen.
 
 ## explain-well

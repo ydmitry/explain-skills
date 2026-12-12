@@ -203,6 +203,50 @@ class Render(Folder):
         self.assertIn('See <a href="https://en.wikipedia.org/wiki/Retry_(computing)">the article</a> for more.', html)
 
 
+LINK_ROW = ("- Measuring: [feedback](https://docs.example/feedback), [evals](https://docs.example/evals), "
+            "[custom scorers](https://docs.example/scorers), [datasets](https://docs.example/datasets)\n")
+
+
+class ManyLinks(Folder):
+    """A line that is mostly links is shown as a row of chips that a thumb can hit; links in a sentence stay in it."""
+
+    def test_a_line_made_of_links_is_a_row_of_chips_with_its_commas_hidden(self):
+        code, out, html = self.render(f"# T\n\n{LINK_ROW}")
+        self.assertEqual(code, 0, out)
+        self.assertIn('<span class="links">Measuring: <a href="https://docs.example/feedback">feedback</a>'
+                      '<span class="sep">,</span> <a href="https://docs.example/evals">evals</a>', html)
+
+    def test_a_paragraph_made_of_links_is_a_row_of_chips_too(self):
+        code, out, html = self.render("# T\n\nRead: [one](a.md), [two](b.md) and [three](c.md).\n")
+        self.assertIn('<p class="links">Read: <a href="a.md">one</a><span class="sep">,</span> <a href="b.md">two</a> and', html)
+
+    def test_links_in_a_sentence_stay_in_the_sentence(self):
+        text = ("# T\n\nThe guard runs first, as [the guide](https://g.example) says, so a bad header never registers; "
+                "[the test](t.py) and [the log](run.log) show it on every run of the suite we made last week.\n")
+        code, out, html = self.render(text)
+        self.assertNotIn('class="links"', html)
+        self.assertNotIn('class="sep"', html)
+
+    def test_two_links_are_no_row(self):
+        code, out, html = self.render("# T\n\n- Docs: [one](a.md), [two](b.md)\n")
+        self.assertNotIn('class="links"', html)
+
+    def test_a_bare_address_is_marked_to_keep_to_one_line(self):
+        code, out, html = self.render("# T\n\nThe page is <https://docs.example/a/very/long/path/to/the/page>.\n")
+        self.assertIn('<a class="url" href="https://docs.example/a/very/long/path/to/the/page">', html)
+
+    def test_links_take_the_colour_of_the_text_and_the_accent_on_hover(self):
+        code, out, html = self.render(f"# T\n\n{LINK_ROW}")
+        style = re.search(r"<style>(.*?)</style>", html, re.S).group(1)
+        self.assertRegex(style, r"main a \{[^}]*color: inherit")
+        self.assertRegex(style, r"main a:hover[^{]*\{[^}]*color: var\(--accent\)")
+
+    def test_a_page_with_a_row_of_chips_passes_the_check(self):
+        self.render(f"# T\n\nThe sources.\n\n{LINK_ROW}\nAnd <https://docs.example/a/long/one>.\n")
+        code, out = run(C, self.page, self.text, "--no-measure")
+        self.assertEqual(code, 0, out)
+
+
 class SystemPython(unittest.TestCase):
     PYTHON = Path("/usr/bin/python3")
 
