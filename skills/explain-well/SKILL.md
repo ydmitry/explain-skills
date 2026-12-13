@@ -19,8 +19,10 @@ One command for a text someone will rely on: a report, findings, a write-up, a R
 |---|---|
 | A link to the source | in each section, beside each fact taken from a file or a page; a table of such facts gets a column of links |
 | A quote of the source's own words | in each section, beside the fact its point rests on |
-| A screenshot | beside each fact about what a screen showed, when the sources hold one |
+| A screenshot | beside each fact about what the screen of an app showed: a dashboard, a settings page, a dialog. Show each such screenshot the sources hold, even when its words are quoted too. A page, a file or the output of a command is words: it is quoted and linked, and gets no picture. Most texts have none |
 | A `Figure:` line | for each claim that `draw-figures` says to draw: go through the claims with it. A text of two sections or more has at least one: when no claim passes both of its tests, mark the claim the text's point rests on |
+
+**When the request names screenshots and no fact is about the screen of an app,** the quotes and links stand in their place, and the report says so in one line.
 
 **Each section holds one idea, so each one carries its own backing.** How each is written is in `skimmable-writing` and `draw-figures`.
 
