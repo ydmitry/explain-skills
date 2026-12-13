@@ -54,7 +54,7 @@ Fix each warning, or leave it when the section has no source to show, such as a 
 ## Where to start
 
 - **Nothing is written yet:** start at step 1, and keep rows from the first fact on.
-- **The work is done and no record was kept:** start at step 2. Do not rebuild a record from memory. In step 4 give `check-sources` the files, the transcript or the notes the text was written from, and say in the report that no record was kept.
+- **The work is done and no record was kept:** start at step 2, and keep no rows now, not even from files at hand or for a screenshot. Rows written after the work took 1 to 4 minutes of each measured run, more than writing the text. Link each fact to its file instead. A screenshot the text shows is saved with `snap --image` and nothing more: what it shows gets no row. Write what only the chat holds (what the person said, output nobody saved) into one notes file first. In step 4 give `check-sources` the files and that notes file with `--source`, the folder of the screenshots with `--sources`, and say in the report that no record was kept.
 - **A draft exists:** start at step 2, as a rewrite that keeps every fact.
 
 ## When a subagent writes
