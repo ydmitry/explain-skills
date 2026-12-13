@@ -63,7 +63,10 @@ number, name and date of the document is still in it: a `cut:` takes out only wo
 1. Write the point you intended, in one sentence; keep it from the reader.
 2. Dispatch a fresh subagent with this prompt and nothing from the chat: `You are a cold reader: <the
    role, e.g. a product manager on the team, who was not in this work>. You are the reader; dispatch no one. Read
-   <absolute path> and follow "The read" in ${CLAUDE_SKILL_DIR}/SKILL.md. Reply with its lines only.` One reader is
+   <absolute path> and follow "The read" in ${CLAUDE_SKILL_DIR}/SKILL.md. Write the document's path on the first line
+   and its lines after it, and nothing else, to <the reply's path>. Then reply with that path only.` The reply's path is
+   in the notes directory when your instructions give one (`cold-read-1.md`, `cold-read-2.md`), else beside the
+   document. One reader is
    enough for the first screen: it writes `first screen:` from the title and the 25 lines after it, also when it
    opened the whole document at once.
 3. Compare its `point:` with your sentence; apply What blocks. Fix every blocking gap, and a minor one when its fix is a
@@ -71,9 +74,9 @@ number, name and date of the document is still in it: a `cut:` takes out only wo
 4. After a blocking read and your fixes, one more read by a new subagent. Two reads at most; then show the document
    with four lines: what the reader got, what you changed, what is still open, and what the read cannot show (the
    reader was a model, so a person may still get stuck where it did not).
-5. Keep each reader's reply whole where whoever judges your work can open it: in the notes directory when your
-   instructions give one (`cold-read-1.md`, `cold-read-2.md`, the document's path on top), else in your reply. A judge
-   cannot open your subagent's session, and a summary of its lines is not the read.
+5. The reader saves its reply whole, where whoever judges your work can open it; do not copy it yourself. Copying means
+   typing the reply out again, which took up to a minute a reply in measured runs. Only when the file is missing, save
+   the subagent's reply to it. A judge cannot open your subagent's session, and a summary of its lines is not the read.
 
 An edit after a read, other than a fix that read asked for, leaves the shown text unread: read again, by a new
 subagent, before showing it.

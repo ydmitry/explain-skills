@@ -55,8 +55,8 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/sources.py snap FOLDER errors-1405 --image /
 ```
 
 - **Take it of the thing itself,** with the part the fact is about in view. A picture that only looks related proves nothing.
-- **Words that stand as text in their source are saved as text, and need no picture.** A page of documentation, a file or the output of a command is saved with `snap` from its words and quoted; a picture of the same words adds nothing.
-- **A screenshot of an app's screen is kept and shown, even when its words are quoted too.** A number on a dashboard goes into a row with its quote, and the screenshot shows that the screen showed it.
+- **Words that stand as text in their source are saved as text, while the work runs, and need no picture.** A page of documentation, a file or the output of a command is saved with `snap` from its words and quoted; a picture of the same words adds nothing.
+- **A screenshot of an app's screen is kept and shown, even when its words are quoted too.** A number on a dashboard goes into a row with its quote, and the screenshot shows that the screen showed it. A screenshot saved after the work, only to be shown in a text, gets no row.
 - `list` shows the saved pictures, and `check` lists one that was changed or removed.
 
 ## Use the rows
