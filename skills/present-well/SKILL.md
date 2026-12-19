@@ -19,7 +19,7 @@ A file that is already a finished, checked text is not written again: start at s
 
 ## The order
 
-Steps 1 to 4 are those of `explain-well`: the text is written, cleaned and compared with its sources. **The text is checked before any slide exists,** because a slide adds no fact of its own. In step 2 mark no `Figure:` line in the text for the sake of the slides: the slides get their own.
+Steps 1 to 4 are those of `explain-well`: the text is written and cleaned, and its quotes are looked up. **The text is checked before any slide exists,** because a slide adds no fact of its own. In step 2 mark no `Figure:` line in the text for the sake of the slides: the slides get their own.
 
 | Step | Skill | Done when |
 |---|---|---|
