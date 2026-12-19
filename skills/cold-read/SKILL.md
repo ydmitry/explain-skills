@@ -12,6 +12,10 @@ you found it, what you had to guess" is not.
 A review asks whether the document is right; a cold read asks whether a reader without the chat gets its point.
 A text that will be shown as a page is read as the Markdown, before `render-page` renders it: fixing it there is cheaper.
 
+## When not to read
+
+**A text under about 300 words gets no cold read unless the user asks for one:** a PR description, a commit message, a short reply. The read costs more minutes than such a text saves its reader.
+
 ## The read
 
 Once per document, the reader (a fresh subagent, or you: see below) takes the role of the least-informed person the

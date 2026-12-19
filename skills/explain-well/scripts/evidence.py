@@ -121,6 +121,9 @@ def main() -> int:
         warnings.append(f"WARN no-figure: {n} sections and no `Figure:` line. Mark the claim the text's point rests on, "
                         "as `draw-figures` says.")
     print("\n".join(warnings), end="\n" if warnings else "")
+    sums = {k: sum(c[k] for _, c in parts) for k in ("links", "quotes", "pictures", "figures")}
+    print(f"In the text: {plural(sums['links'], 'link')}, {plural(sums['quotes'], 'quote')}, "
+          f"{plural(sums['pictures'], 'screenshot')}, {plural(sums['figures'], 'figure')}.")
     warn = f", {plural(len(warnings), 'warning')}" if warnings else ""
     print(f"OK: nothing to fix{warn}. Checked: {plural(n, 'section')}, {plural(total, 'word')}.")
     return 0

@@ -8,7 +8,7 @@ Two show it: one draws a figure for a claim whose structure is the point, and on
 
 Each skill owns one thing and leaves the rest alone, so they can run one after another on the same text, and each also works without the others.
 
-Two commands own no part of the text. `explain-well` runs the seven in this order: `keep-sources`, `skimmable-writing`, `deslop-prose`, `check-sources`, `cold-read`, `draw-figures`, `render-page`. `show-well` is the same command with the figures and the page always made.
+Two commands own no part of the text. `explain-well` runs them in this order: `keep-sources`, `skimmable-writing`, `deslop-prose`, `check-sources`, `draw-figures`, `render-page`, and then asks whether you want a `cold-read`. `show-well` is the same command with the figures and the page always made.
 
 Three more are for slides: `slide-writing` and `render-presentation` make slides and a presentation from a text that is already checked, and the command `present-well` runs `explain-well` and then those two.
 
@@ -138,7 +138,7 @@ The page adds a list of its sections and two switches. One follows a light or a 
 
 **Links, quotes, screenshots and figures go in without being asked.** Each section holds one idea, so `scripts/evidence.py` counts what backs each one and warns of a section that states a number with no link or no quote, and of a text of two sections or more with no figure. In 10 sessions on Sonnet over five tasks it took texts from 1.4 quotes to 6.5, from 12 links to 24 and from 1 text in 10 with a figure to 10 in 10, with as many facts kept.
 
-The two readers run after every other edit, each at most twice. The report then says in plain words what stands behind the text, what the readers found, and what is still open. Claude never starts it on its own: you call it as `/explain:explain-well`.
+`check-sources` reads once, after every other edit. The report then gives the path, the text's point in a sentence or two, one line that counts its links, quotes, screenshots and figures, and next steps when there are any. It ends by asking whether you want a `cold-read`, which no longer runs by default. Claude never starts it on its own: you call it as `/explain:explain-well`.
 
 It is not measured.
 

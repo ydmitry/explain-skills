@@ -1,6 +1,6 @@
 ---
 name: show-well
-description: Runs explain-well to its end with the page always made - the text is written, checked and read, its figures are drawn, and it is shown as one HTML page. Called by the user only.
+description: Runs explain-well to its end with the page always made - the text is written and checked, its figures are drawn, and it is shown as one HTML page. Called by the user only.
 argument-hint: "[what to show, or the file to finish]"
 disable-model-invocation: true
 ---
@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 One command for something to be shown as a page with figures. What was asked for: $ARGUMENTS
 
-**This is `explain-well` with the figures and the page never left out.** Read `${CLAUDE_SKILL_DIR}/../explain-well/SKILL.md` to the end and follow it: its order, where to start, what to do after a read, what to skip. Only what differs is here.
+**This is `explain-well` with the figures and the page never left out.** Read `${CLAUDE_SKILL_DIR}/../explain-well/SKILL.md` to the end and follow it: its order, where to start, what to do after the read, when the cold read is asked for, what to skip. Only what differs is here.
 
 ## What to show
 
@@ -21,11 +21,11 @@ One command for something to be shown as a page with figures. What was asked for
 |---|---|---|
 | 2 | `draw-figures` marks the claims it says to draw, and at least one in a text of two sections or more | The same, and a short text gets one too: the claim its point rests on |
 | 5 | Runs when the text has a `Figure:` line | The same, and a line that `draw-figures` says not to draw is removed, not left undrawn |
-| 6 | Only when a page is asked for | Always. A `WARN` line of `page_check.py` is fixed, or listed as open |
+| 6 | Only when a page is asked for | Always. A `WARN` line of `page_check.py` is fixed |
 
 **A short text still gets its page.** Under about 300 words write it with `skimmable-writing` alone, as `explain-well` says, then run steps 5 and 6.
 
 ## Showing it
 
 1. Open the page for the user: in the browser on their machine, and sent as a file when they follow from another device.
-2. Report after it, in place of the text: the page's whole path first, then what the report of `explain-well` holds. Add the number of figures drawn, and say so when there are none.
+2. Report after it as `explain-well` says. The first line is the page's whole path, and the path of the text under it. When no figure was drawn, say so.

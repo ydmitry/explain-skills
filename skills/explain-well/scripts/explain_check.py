@@ -63,8 +63,9 @@ def main() -> int:
                      else "pointers: every stated fact points at its source")
     _, out = run("explain-well/scripts/evidence.py", text)
     listed = [l for l in out.splitlines() if l.startswith("WARN")]
-    table = [l for l in out.splitlines() if not l.startswith(("WARN", "OK", "FIX"))]
-    print("--- what backs each section\n" + "\n".join(table + listed))
+    table = [l for l in out.splitlines() if not l.startswith(("WARN", "OK", "FIX", "In the text:"))]
+    counts = [l for l in out.splitlines() if l.startswith("In the text:")]
+    print("--- what backs each section\n" + "\n".join(table + listed + counts))
     warned += len(listed)
     ran.append("sections")
     lines.append(f"sections: {len(listed)} warning{'s' if len(listed) != 1 else ''}, listed above" if listed

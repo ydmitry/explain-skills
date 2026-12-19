@@ -16,6 +16,8 @@ A review asks whether the work is right. This asks something narrower: does the 
 
 With no source at hand there is nothing to read against. Say so and do not run the check.
 
+**A text under about 300 words gets no reader unless the user asks for one:** a PR description, a commit message, a short reply. Look its quotes up by script, and stop there.
+
 ## The check
 
 Read last: make every other edit first, `deslop-prose` included. The check is of the text as it will be shown.
