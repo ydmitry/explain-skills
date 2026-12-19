@@ -28,6 +28,13 @@ class OneCommand(unittest.TestCase):
         self.assertIn("form: nothing to fix", out)
         self.assertTrue(self.last(out).startswith("OK: nothing to fix. Checked: form"), out)
 
+    def test_one_line_counts_the_links_quotes_screenshots_and_figures_of_the_text(self):
+        self.text.write_text("# Retry policy\n\nA failed charge is retried 5 times ([retry.py](src/retry.py)). **The limit is 5.**\n\n"
+                             "> the limit of five retries is set here\n\n![the dashboard on 3 May](shots/dash.png)\n\n"
+                             "Figure: Before the guard 60% of the runs were covered, after it 95%.\n")
+        _, out = run(E, self.text)
+        self.assertIn("In the text: 1 link, 1 quote, 1 screenshot, 1 figure.", out)
+
     def test_a_problem_of_the_form_check_is_shown_and_fails_the_whole(self):
         self.text.write_text(LONG)
         code, out = run(E, self.text)
