@@ -78,7 +78,9 @@ What only this chat holds goes into a notes file first, and that file is one of 
 
 ## The two reads are asked for, not run
 
-**The report ends with one question: whether the user wants the text compared with its sources, read cold, or both.** The user was in the work and often is the only reader, so they decide what a read is worth here.
+**Before asking, look for an answer the user already gave:** in the request, or in a standing instruction (their `CLAUDE.md` or memory). A read answered there is not asked about, and with both answered the report ends at its next steps.
+
+**Otherwise the report ends with one question: whether the user wants the text compared with its sources, read cold, or both.** The user was in the work and often is the only reader, so they decide what a read is worth here.
 
 | Read | Skill | What it finds | Takes |
 |---|---|---|---|
@@ -90,7 +92,7 @@ What only this chat holds goes into a notes file first, and that file is one of 
 - **On a yes,** run each read asked for, once, both in the same message when both are asked. Fix each counted contradiction and what blocks the cold read. Then run the one command again with `--after-read`: it leaves the comparison of `deslop-prose` out, since a fix for a reader adds what the sentence pass may not.
 - **No second read** unless the user asks. In 23 measured runs a second round of readers took the run from a median of 4.6 minutes to 10.8.
 - **The reply after it is one or two sentences for each read:** what it found, and what you changed. It lists no gap you left, no cut you declined and nothing about what a read can or cannot show.
-- **Do not ask** about a read the request already said yes or no to. A yes runs it at step 4, in the same message as the other when both were asked.
+- **Do not ask** about a read that is already answered: by the request, or by a standing instruction of the user (a line in their `CLAUDE.md` or memory such as "explain-well: always run the source check, never the cold read"). A yes runs the read at step 4, before the report, in the same message as the other when both are answered yes. A no skips it. When both are answered, the report has no question.
 
 ## What to skip
 
@@ -106,7 +108,7 @@ The text is a file, so the report does not repeat it. **It is these lines, in th
 2. **What it says:** one or two sentences that give the text's point, as a reader would retell it. Not that a text was written, and not its list of sections.
 3. **What backs it, in one line:** the line of the one command that starts `In the text:`, copied. It counts the links, quotes, screenshots and figures.
 4. **Next steps, when there are any:** one line, or up to three bullets, each something the user can do or ask for now. Leave the line out when there is none.
-5. **The question about the two reads,** as the section above says.
+5. **The question about the two reads,** as the section above says: only about a read the user has not already answered, and no question at all when both are answered.
 
 **There is no list of what is open, and no other section.** A next step is an action; a gap, a doubt or a thing left undone is not one, and is not reworded into one. What the sources do not say, and what the text could not settle, is in the text, where its reader needs it. The report does not repeat it, as a warning, a note or a next step. How the run went stays out: that its quotes were looked up, a check that was not run again, a record that was not kept, a choice made in a figure.
 

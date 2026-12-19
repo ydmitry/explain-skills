@@ -138,7 +138,7 @@ The page adds a list of its sections and two switches. One follows a light or a 
 
 **Links, quotes, screenshots and figures go in without being asked.** Each section holds one idea, so `scripts/evidence.py` counts what backs each one and warns of a section that states a number with no link or no quote, and of a text of two sections or more with no figure. In 10 sessions on Sonnet over five tasks it took texts from 1.4 quotes to 6.5, from 12 links to 24 and from 1 text in 10 with a figure to 10 in 10, with as many facts kept.
 
-The text's quotes are looked up in its sources by script. The report then gives the path, the text's point in a sentence or two, one line that counts its links, quotes, screenshots and figures, and next steps when there are any. It ends by asking whether you want the text compared with its sources by `check-sources`, read cold by `cold-read`, or both: neither reader runs by default. Claude never starts it on its own: you call it as `/explain:explain-well`.
+The text's quotes are looked up in its sources by script. The report then gives the path, the text's point in a sentence or two, one line that counts its links, quotes, screenshots and figures, and next steps when there are any. It ends by asking whether you want the text compared with its sources by `check-sources`, read cold by `cold-read`, or both: neither reader runs by default. A line in your `CLAUDE.md` answers it once for every run, for example "explain-well: always run the source check, never the cold read". Claude never starts it on its own: you call it as `/explain:explain-well`.
 
 It is not measured.
 
