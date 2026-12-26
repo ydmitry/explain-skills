@@ -31,6 +31,18 @@ class SkimCheck(unittest.TestCase):
         self.assertIn("paragraph of 61 words", out)
         self.assertIn("nothing in bold", out)
 
+    def test_a_longer_fence_that_holds_a_shorter_one_ends_at_its_own_close(self):
+        prose = "\n\n".join(["**Word.** " + "word " * 50] * 7)
+        for block in ("````markdown\n```\nx\n````", "~~~\n```\nx\n~~~"):
+            code, out = self.check(f"# Title\n\n{block}\n\n{prose}\n")
+            self.assertEqual(code, 1, out)
+            self.assertIn("section is 357 words", out)
+
+    def test_code_between_tildes_is_no_part_of_a_section(self):
+        code, out = self.check("# Title\n\n**It holds.**\n\n~~~python\n" + "# a b c d\n" * 100 + "~~~\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 section, 2 words", out)
+
     def test_a_long_run_of_bullets_is_listed(self):
         code, out = self.check("# Title\n\n**Nine things.**\n\n" + "".join(f"- item {i}\n" for i in range(9)))
         self.assertIn("9 bullets in a row", out)

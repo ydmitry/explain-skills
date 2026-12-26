@@ -6,8 +6,8 @@ two switches, in a bar. It asks the network for nothing. A `Figure: <sentence>` 
 taken from fig-N.svg in figures/<name of the text>/ beside the text (or DIR), with the sentence as caption.
 
 What it renders: headings, paragraphs, bold, italic, strike, code, links, lists that nest, tables, fenced
-code, quotes, rules, local pictures. What it cannot render it refuses, with the line: raw HTML, a `mermaid`
-block, a picture from the web, a footnote, a mark with no figure file. Then it writes no page.
+code (codeblock.py: a path above it, hints below it, diff, console, a pair), quotes, rules, local pictures. What it cannot render it refuses, with the line: raw HTML, a `mermaid`
+block, a picture from the web, a footnote, a mark with no figure file, a hint that fits no line of its code. Then it writes no page.
 
 Prints the page's path and a line such as `Page written: 4 sections, 2 figures.`, or `ERROR line N: ...` lines and
 a last line that starts with `FIX` (exit 1).
@@ -20,10 +20,13 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import codeblock  # noqa: E402
+
 MARK = re.compile(r"Figure:\s+(\S.*?)\s*$")
 IMAGE = re.compile(r"!\[(.*)\]\(\s*<?([^()<>]+?)>?\s*\)\s*$")
 ITEM = re.compile(r"(\s*)([-*+]|\d+[.)])\s+(.*)$")
-FENCE = re.compile(r"\s*(```+|~~~+)\s*([\w+-]*)\s*$")
+FENCE = re.compile(r"\s*(```+|~~~+)\s*([\w+-]*)([^`]*)$")
 ROW_RULE = re.compile(r"\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$")
 ROOT = re.compile(r"<svg\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>")
 TOKENS = re.compile(r"\s*<style data-tokens[^>]*>.*?</style>", re.S)
@@ -51,7 +54,7 @@ class Page:
     def __init__(self, text_path: Path, figures: Path):
         self.dir, self.figures = text_path.parent, figures
         self.errors, self.ids, self.sections, self.nfig = [], {}, [], 0
-        self.title = None
+        self.title, self.warnings = None, []
 
     def error(self, line: int, what: str):
         self.errors.append((line, what))
@@ -110,16 +113,9 @@ class Page:
                 continue
             fence = FENCE.match(line)
             if fence:
-                j = i + 1
-                while j < n and not re.match(rf"\s*{re.escape(fence.group(1)[:3])}+\s*$", lines[j]):
-                    j += 1
-                if fence.group(2).lower() == "mermaid":
-                    self.error(no, "a mermaid block: a page shows drawn figures only. Replace it by a `Figure:` line "
-                                   "and draw it, or keep this text as Markdown")
-                indent = len(line) - len(line.lstrip())
-                body = "\n".join(l[indent:] if l[:indent].strip() == "" else l for l in lines[i + 1:j])
-                out.append(f"<pre><code>{html.escape(body, quote=False)}</code></pre>")
-                i = j + 1
+                j = self.fence_end(lines, i)
+                card, i = self.card(None, lines, i, j, base)
+                out.append(card)
                 continue
             head = re.match(r"(#{1,6})\s+(.*?)(?:\s+#+)?\s*$", line)
             if head:
@@ -176,6 +172,13 @@ class Page:
                 j += 1
             if j < n and re.match(r"\s*(=+|-+)\s*$", lines[j]):
                 self.error(base + j, "a line of = or - right under text: put a blank line above a rule, write a heading with #")
+            label = codeblock.label_of(line) if j == i + 1 else None
+            at = next((k for k in range(j, n) if lines[k].strip()), n)
+            said = None if label else codeblock.place_in(lines[j - 1])
+            if label and at < n and FENCE.match(lines[at]):
+                card, i = self.card((label, line.strip(), no), lines, at, self.fence_end(lines, at), base)
+                out.append(card)
+                continue
             para = " ".join(l.strip() for l in lines[i:j])
             body = self.prose(para, no)
             if link_row(para):
@@ -184,7 +187,63 @@ class Page:
             else:
                 out.append(body if tight else f"<p>{body}</p>")
             i = j
-        return "\n".join(out)
+            if said and at < n and FENCE.match(lines[at]):
+                card, i = self.card(None, lines, at, self.fence_end(lines, at), base, said)
+                out.append(card)
+        return "\n".join(pairs(out))
+
+    @staticmethod
+    def fence_end(lines: list, i: int) -> int:
+        """The index of the line that closes the fence that opens at i."""
+        run = FENCE.match(lines[i]).group(1)
+        return next((j for j in range(i + 1, len(lines)) if re.match(rf"\s*{run}{run[0]}*\s*$", lines[j])), len(lines))
+
+    def card(self, label, lines: list, i: int, j: int, base: int, said=None):
+        """(the code block between the fences at i and j as a card, the index after it and its hints).
+        `label` is (what the line above says, that line, its number) or None; `said` a place that the sentence above names."""
+        fence, no, n = FENCE.match(lines[i]), base + i, len(lines)
+        lang = fence.group(2).lower()
+        if lang == "mermaid":
+            self.error(no, "a mermaid block: a page shows drawn figures only. Replace it by a `Figure:` line "
+                           "and draw it, or keep this text as Markdown")
+        if fence.group(3).strip():
+            self.error(no, f"words after the language of a code block ({fence.group(3).strip()[:40]}): no reader of the Markdown sees "
+                           "them. Put the path on a line of its own above the block")
+        indent = len(lines[i]) - len(lines[i].lstrip())
+        body = [l[indent:] if l[:indent].strip() == "" else l for l in lines[i + 1:j]]
+        if lang not in ("diff", "console", "text", ""):
+            body = codeblock.dedent(body)
+        at, ties, notes = j + 1, None, []
+        k = next((k for k in range(at, n) if lines[k].strip()), n)
+        first = ITEM.match(lines[k]) if k < n else None
+        if first and first.group(2)[0].isdigit() and len(first.group(1)) == indent:
+            end = self.list_end(lines, k)
+            notes, starts = self.items(lines[k:end])
+            ties, wrong = codeblock.tie([item[0] for item in notes], body)
+            if wrong:
+                self.error(base + k, wrong)
+            if ties:
+                at = end
+                if [t[0] for t in ties] != sorted(t[0] for t in ties):
+                    self.warnings.append((base + k, "the hints are not in the order of their lines, so their numbers jump on the "
+                                                    "page: put the list in the order of the code"))
+                notes = [self.blocks(item, base + k + starts[m], tight=len([x for x in item if x.strip()]) == 1 or self.one_para(item))
+                         for m, item in enumerate(notes)]
+        pre, why = codeblock.block(body, lang, label[0] if label else said, ties or [], notes)
+        if why and label:
+            self.warnings.append((label[2], f"{why}, so the block has no line numbers. Copy the lines the label names, "
+                                      "or put a line of three dots where code is left out"))
+        if len(body) > codeblock.LONG:
+            self.warnings.append((no, f"a block of {len(body)} lines: nobody reads it through. Keep the lines that a hint or a sentence is "
+                                      "about, with a line of three dots for the rest, and link the file"))
+        if not label and not ties:
+            return pre, at
+        head = ""
+        if label:
+            count = codeblock.counts(body) if lang == "diff" else ""
+            head = f'<div class="where"><span>{self.inline(label[1], label[2])}</span>{count}</div>\n'
+        wide = max((len(l) for l in body), default=0)
+        return f'<div class="card{" noted" if ties else ""}" style="--w:{wide}">\n{head}{pre}\n</div>', at
 
     @staticmethod
     def starts_block(line: str) -> bool:
@@ -245,10 +304,10 @@ class Page:
             j += 1
         return j
 
-    def list(self, lines: list, line: int) -> str:
-        first = ITEM.match(lines[0])
-        indent, ordered = len(first.group(1)), first.group(2)[0].isdigit()
-        items, starts = [], []
+    @staticmethod
+    def items(lines: list):
+        """(the lines of each item of a list without its marker and indent, where each item starts)."""
+        indent, items, starts = len(ITEM.match(lines[0]).group(1)), [], []
         for k, l in enumerate(lines):
             m = ITEM.match(l)
             if m and len(m.group(1)) == indent:
@@ -257,6 +316,12 @@ class Page:
                 width = len(l) - len(m.group(3))
             elif items:
                 items[-1].append(l[width:] if l[:width].strip() == "" else l.lstrip())
+        return items, starts
+
+    def list(self, lines: list, line: int) -> str:
+        first = ITEM.match(lines[0])
+        ordered = first.group(2)[0].isdigit()
+        items, starts = self.items(lines)
         tag = "ol" if ordered else "ul"
         start = first.group(2)[:-1]
         open_tag = f'<ol start="{start}">' if ordered and start != "1" else f"<{tag}>"
@@ -299,6 +364,19 @@ class Page:
             return ""
         data = base64.b64encode(path.read_bytes()).decode()
         return f'<p><img alt="{html.escape(plain(alt))}" src="data:{kind};base64,{data}"></p>'
+
+
+def pairs(blocks: list) -> list:
+    """Two labelled code blocks with no hints, one right after the other, become one pair: side by side where both fit."""
+    out = []
+    for b in blocks:
+        wide = re.match(r'<div class="card" style="--w:(\d+)">\n<div class="where">', b)
+        last = re.match(r'<div class="card" style="--w:(\d+)">\n<div class="where">', out[-1]) if out else None
+        if wide and last:
+            out[-1] = f'<div class="pair" style="--w:{max(int(wide.group(1)), int(last.group(1)))}">\n{out[-1]}\n{b}\n</div>'
+        else:
+            out.append(b)
+    return out
 
 
 def plain(md: str) -> str:
@@ -355,6 +433,11 @@ def token_css() -> str:
             '@media (prefers-color-scheme: dark) {\n:root:not([data-theme="light"]) {\n' + dark + "\n}\n}")
 
 
+def code_css() -> str:
+    """The look of the code cards, shared with the pages of render-presentation."""
+    return (HERE.parent / "assets" / "code.css").read_text().strip()
+
+
 def render(text_path: Path, figures: Path = None, title: str = None):
     """(the page as a string or None, the page's Page with errors, sections and figure count)."""
     figures = figures or text_path.parent / "figures" / text_path.stem
@@ -371,7 +454,7 @@ def render(text_path: Path, figures: Path = None, title: str = None):
         return None, page
     toc = "\n".join(f'    <a href="#{slug}">{words}</a>' for slug, words in page.sections)
     out = (HERE.parent / "assets" / "page.html").read_text()
-    for key, value in (("{{title}}", html.escape(page.title, quote=False)), ("{{tokens}}", token_css()),
+    for key, value in (("{{title}}", html.escape(page.title, quote=False)), ("{{tokens}}", token_css()), ("{{code}}", code_css()),
                        ("{{toc}}", toc), ("{{body}}", body)):
         out = out.replace(key, value, 1)
     return out, page
@@ -399,6 +482,8 @@ def main(argv=None) -> int:
         return 1
     target = a.out or a.text.with_suffix(".html")
     target.write_text(out)
+    for line, what in page.warnings:
+        print(f"WARN line {line}: {what}")
     print(target)
     print(f"Page written: {plural(len(page.sections), 'section')}, {plural(page.nfig, 'figure')}.")
     return 0

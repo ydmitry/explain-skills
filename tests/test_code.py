@@ -1,0 +1,208 @@
+import re
+import sys
+import unittest
+
+from test_render import C, HAS_BROWSER, Folder
+from util import SKILLS, run
+
+sys.path.insert(0, str(SKILLS / "render-page/scripts"))
+import codeblock as B  # noqa: E402
+
+CODE = """def stop(child):
+    ask(child)
+    if wait(child, 5):
+        return True
+    kill(child)
+    return True"""
+HINTED = f"""# Stopping
+
+**A child is asked, then killed.**
+
+[`src/stop.py:12-17`](https://example.com/stop.py#L12-L17)
+
+```python
+{CODE}
+```
+
+1. `ask(child)` is the polite way.
+2. `kill(child)` ends what is left. It gives **no** warning.
+"""
+
+
+def flat(html):
+    return re.sub(r"\s+", " ", html)
+
+
+class Label(unittest.TestCase):
+    def test_a_path_with_lines_is_a_label_however_it_is_written(self):
+        for line in ("`src/a.py:12-20`", "[`src/a.py:12-20`](https://x.y/a.py#L12-L20)", "From `src/a.py`, lines 12 to 20:", "**After**, `src/a.py:12-20`:"):
+            self.assertEqual(B.label_of(line)["lines"], [(12, 20)], line)
+        self.assertEqual(B.label_of("`a.py:12-14, 30-35`")["lines"], [(12, 14), (30, 35)])
+
+    def test_a_word_with_a_colon_is_a_label_and_a_sentence_is_not(self):
+        self.assertEqual(B.label_of("Before:")["words"], ["Before"])
+        for line in ("The run writes its result to `out.json` when it ends.", "Here is the guard.", "Run it like this and wait for the end:", "## Head:"):
+            self.assertIsNone(B.label_of(line), line)
+
+
+class Numbers(unittest.TestCase):
+    def nums(self, body, label, kind="code"):
+        return B.numbers(body.split("\n"), B.label_of(label), kind)
+
+    def test_lines_are_numbered_from_the_label(self):
+        self.assertEqual(self.nums("a\nb\nc", "`a.py:7-9`"), ([7, 8, 9], ""))
+        self.assertEqual(self.nums("a\nb\nc", "`a.py:7`")[0], [7, 8, 9])
+        self.assertEqual(self.nums("a\nb", "`a.py`"), ([None, None], ""))
+
+    def test_a_gap_keeps_the_numbers_true(self):
+        self.assertEqual(self.nums("a\n# ...\nb\nc", "`a.py:7, 20-21`")[0], [7, None, 20, 21])
+        self.assertEqual(self.nums("a\nb\n...\nc", "`a.py:7-30`")[0], [7, 8, None, 30])
+
+    def test_a_label_that_does_not_fit_gives_no_numbers_and_says_why(self):
+        nums, why = self.nums("a\nb", "`a.py:7-9`")
+        self.assertEqual(nums, [None, None])
+        self.assertIn("lines 7-9", why)
+
+    def test_a_diff_is_numbered_by_its_own_header(self):
+        self.assertEqual(self.nums("@@ -4,2 +9,2 @@\n a\n-b\n+c\n d", "`a.py`", "diff")[0], [None, 9, 5, 10, 11])
+
+
+class Tie(unittest.TestCase):
+    BODY = CODE.split("\n")
+
+    def test_a_hint_lands_on_the_line_that_holds_its_code(self):
+        ties, wrong = B.tie(["`ask(child)` asks", "**`kill(child)`** kills"], self.BODY)
+        self.assertEqual([t[0] for t in ties], [1, 4])
+        self.assertIsNone(wrong)
+
+    def test_an_ordinary_list_is_left_alone(self):
+        self.assertEqual(B.tie(["First do this", "`other()` is not here"], self.BODY), (None, None))
+
+    def test_a_piece_on_two_lines_is_refused_unless_it_is_one_whole_line(self):
+        self.assertIn("stands on 4 lines", B.tie(["`child` is it"], self.BODY)[1])
+        ties, _ = B.tie(["`exit 1` ends it"], ["# exit 1 is bad", "exit 1"])
+        self.assertEqual(ties[0][0], 1)
+
+    def test_whole_lines_that_repeat_are_taken_in_order(self):
+        ties, _ = B.tie(["`return True` when it stopped", "`return True` after the kill"], self.BODY)
+        self.assertEqual([t[0] for t in ties], [3, 5])
+
+    def test_a_piece_that_is_not_there_beside_others_is_refused(self):
+        self.assertIn("no line of the code holds", B.tie(["`ask(child)` asks", "`kill(kid)` kills"], self.BODY)[1])
+        self.assertIn("does not open with a piece", B.tie(["`ask(child)` asks", "Then it is killed"], self.BODY)[1])
+
+
+class Cards(Folder):
+    def test_the_hint_stands_under_its_line_with_the_piece_marked(self):
+        code, out, html = self.render(HINTED)
+        self.assertEqual(code, 0, out)
+        self.assertRegex(html, r'<div class="where"><span><a href="https://example.com/stop.py#L12-L17"><code>src/stop.py:12-17</code></a></span>')
+        self.assertRegex(html, r'data-n="13" data-h="1"></span><span class="t" style="--i:4">    <span class="hit">ask\(child\)</span></span></span>\n<div class="note" data-h="1">')
+        self.assertEqual(html.count('class="note"'), 2)
+
+    def test_the_check_reads_the_hints_in_the_order_of_the_text(self):
+        for text in (HINTED, HINTED.replace("1. `ask(child)` is the polite way.\n2. `kill", "1. `if wait(child, 5):` waits.\n2. `ask").replace("ask(child)` ends", "ask(child)` starts")):
+            self.render(text)
+            code, out = run(C, self.page, self.text, "--no-measure")
+            self.assertEqual(code, 0, out)
+
+    def test_a_colour_that_starts_inside_a_word_is_no_difference(self):
+        self.render("# T\n\n```sh\necho a#b # c\nx=1\n```\n\n```js\nconst s = `a ${b} c`; // d\n```\n")
+        code, out = run(C, self.page, self.text, "--no-measure")
+        self.assertEqual(code, 0, out)
+
+    def test_a_hint_that_fits_no_line_stops_the_page(self):
+        code, out, html = self.render(HINTED.replace("`kill(child)`", "`kill(kid)`"))
+        self.assertEqual(code, 1)
+        self.assertIn("hint 2 opens with `kill(kid)`", out)
+
+    def test_words_after_the_language_are_refused(self):
+        code, out, html = self.render("# T\n\n```python src/a.py\nx = 1\n```\n")
+        self.assertEqual(code, 1)
+        self.assertIn("ERROR line 3: words after the language", out)
+
+    def test_a_label_that_names_other_lines_is_warned_by_both_scripts(self):
+        code, out, html = self.render(HINTED.replace("12-17", "12-20"))
+        self.assertEqual(code, 0)
+        self.assertIn("WARN line 5: the label says lines 12-20 and the block shows 6", out)
+        self.assertNotIn("data-n=", html)
+        code, out = run(C, self.page, self.text, "--no-measure")
+        self.assertEqual(code, 0)
+        self.assertIn("WARN code line 5", out)
+
+    def test_a_diff_is_tinted_and_counted_and_a_command_stands_out(self):
+        code, out, html = self.render("# T\n\n`a.py`\n\n```diff\n@@ -1,2 +1,2 @@\n x\n-y = 1\n+y = 2\n```\n\n```console\n$ make\nok\n```\n")
+        self.assertIn('data-add="+1" data-del="−1"', html)
+        self.assertIn('class="l add"', html)
+        self.assertIn('class="l cmd"', html)
+        self.assertEqual(run(C, self.page, self.text, "--no-measure")[0], 0)
+
+    def test_two_labelled_blocks_are_a_pair_and_a_sentence_between_parts_them(self):
+        pair = "# T\n\nBefore:\n\n```js\na\n```\n\nAfter:\n\n```js\nb\n```\n"
+        self.assertIn('class="pair"', self.render(pair)[2])
+        self.assertNotIn('class="pair"', self.render(pair.replace("After:", "It then became shorter.\n\nAfter:"))[2])
+
+    def test_markup_in_code_is_shown_and_not_run(self):
+        html = self.render('# T\n\n`a.html:1`\n\n```html\n<b onclick="x()">&amp;</b>\n```\n\n1. `<b onclick="x()">` is a button.\n')[2]
+        self.assertIn('&lt;b onclick="x()"&gt;', html)
+        self.assertNotIn("<b onclick", html)
+
+    def test_a_place_at_the_end_of_the_sentence_above_numbers_the_lines(self):
+        html = self.render("# T\n\nIt then looks at the clock ([`src/a.py:20-21`](https://x.y/a.py)):\n\n```python\n        a = 1\n        b = 2\n```\n")[2]
+        self.assertIn('data-n="21"', html)
+        self.assertNotIn('class="where"', html)
+        self.assertIn('--i:0">a = ', html)       # the indent both lines share is not shown
+        code, out, html = self.render("# T\n\nThe one line that decides this stands in `src/a.py:20-29`:\n\n```python\na = 1\n```\n")
+        self.assertNotIn("data-n=", html)
+        self.assertNotIn("WARN", out)
+
+    def test_hints_out_of_the_order_of_their_lines_are_warned(self):
+        code, out, html = self.render(HINTED.replace("1. `ask(child)`", "1. `if wait(child, 5):`").replace("2. `kill(child)`", "2. `ask(child)`"))
+        self.assertEqual(code, 0)
+        self.assertIn("not in the order of their lines", out)
+
+    def test_a_block_nobody_reads_through_is_warned(self):
+        self.assertIn("a block of 41 lines", self.render("# T\n\n```js\n" + "a()\n" * 41 + "```\n")[1])
+        self.assertNotIn("WARN", self.render("# T\n\n```js\n" + "a()\n" * 40 + "```\n")[1])
+
+    def test_a_longer_fence_holds_a_shorter_one(self):
+        code, out, html = self.render("# T\n\n````markdown\n```js\na\n```\n````\n\nAfter it.\n")
+        self.assertIn("<p>After it.</p>", html)
+        self.assertEqual(run(C, self.page, self.text, "--no-measure")[0], 0)
+
+    def test_every_example_of_the_reference_renders_as_it_says(self):
+        ref = (SKILLS / "render-page/references/code.md").read_text()
+        shown = re.findall(r"````markdown\n(.*?)\n````", ref, re.S)
+        self.assertEqual(len(shown), 4)
+        for example, marks in zip(shown, ('class="note"', 'class="l add on"', 'class="pair"', 'class="l cmd"')):
+            code, out, html = self.render("# T\n\n" + example + "\n")
+            self.assertEqual(code, 0, out)
+            self.assertNotIn("WARN", out)
+            self.assertTrue(marks in html, marks)
+            self.assertEqual(run(C, self.page, self.text, "--no-measure")[0], 0)
+        code, out = run("render-page/scripts/render.py", SKILLS / "render-page/references/code.md", "-o", self.page)
+        self.assertEqual(code, 0, out)
+
+    def test_an_ordinary_block_with_a_list_after_it_stays_one(self):
+        html = self.render("# T\n\nRun it like this and wait:\n\n```\ngo\n```\n\n1. Read the end.\n2. Stop.\n")[2]
+        self.assertIn("<ol>", flat(html))
+        self.assertNotIn('class="card', html)
+
+
+@unittest.skipUnless(HAS_BROWSER, "playwright is not installed")
+class Measured(Folder):
+    def test_a_blank_line_keeps_its_height_and_every_code_starts_at_one_edge(self):
+        from playwright.sync_api import sync_playwright
+        self.render("# T\n\n```console\n$ go\n\nbad 3\nend\n```\n\n1. `bad 3` is it.\n")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 900, "height": 700})
+            page.goto(self.page.resolve().as_uri())
+            rows = page.evaluate("[...document.querySelectorAll('.l')].map(l => [l.getBoundingClientRect().height, l.querySelector('.t').getBoundingClientRect().left])")
+            browser.close()
+        self.assertTrue(all(h > 15 for h, _ in rows), rows)
+        self.assertEqual(len({round(x) for _, x in rows}), 1, rows)
+
+
+if __name__ == "__main__":
+    unittest.main()
