@@ -38,7 +38,11 @@
          border-radius: .3em; padding: .05em .3em; }
   pre { background: var(--surface); border: 1px solid var(--border); border-radius: .5em; padding: .7em .9em;
         overflow-x: auto; font-size: .78em; line-height: 1.5; }
-  pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+  pre > code { background: none; border: 0; padding: 0; font-size: inherit; }
+{{code}}
+  /* on a slide the head, the hints and their numbers grow with the slide's own type */
+  .where { font-size: .8em; }
+  pre { --note: .95; }
   blockquote { padding-left: .8em; border-left: .18em solid var(--info-line); color: var(--text-dim); }
   blockquote > * { margin: 0; }
   hr { border: 0; border-top: 1px solid var(--border); width: 100%; }
@@ -130,6 +134,7 @@
     if (['ArrowLeft', 'ArrowUp', 'PageUp'].indexOf(e.key) !== -1) { e.preventDefault(); step(-1); }
   });
 })();
+{{codejs}}
 </script>
 </body>
 </html>
