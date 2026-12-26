@@ -203,6 +203,16 @@ class Cards(Folder):
         self.assertIn("every hint of this diff is on an unchanged line", self.render(text % "try:")[1])
         self.assertNotIn("WARN", self.render(text % "y = 2")[1])
 
+    def test_an_item_that_is_the_piece_alone_colours_its_line_and_draws_no_bubble(self):
+        code, out, html = self.render(HINTED.replace("1. `ask(child)` is the polite way.", "1. `ask(child)`"))
+        self.assertIn('<span class="hit"><span class="f">ask</span>(child)</span>', html)
+        self.assertRegex(html, r'<div class="note" data-h="1" style="--at:4" hidden>')
+        self.assertRegex(html, r'<div class="note" data-h="2" style="--at:4"><code>')
+        code, out = run(C, self.page, self.text)
+        self.assertEqual(code, 0, out)
+        for item, said in (("`a`", True), ("**`a`**.", True), ("`a` and `b`", False), ("`a` asks", False), ("asks", False)):
+            self.assertEqual(B.bare(item), said, item)
+
     def test_a_change_made_twice_is_coloured_twice_with_one_bubble(self):
         html = self.render("# T\n\n`a.py`:\n\n```diff\n+ask(A, B)\n wait(A, B)\n+kill(A, B)\n```\n\n1. `A, B` catches both.\n")[2]
         self.assertEqual(re.findall(r'<span class="(l [^"]*)">', html), ["l add on", "l add on"])
@@ -220,6 +230,12 @@ class Cards(Folder):
         body = ["-with quiet(Gone):  # was gone", "+with quiet(Gone, Denied):  # gone or dead", " kill()", "-with quiet(Gone):", "+with quiet(Gone, Denied):"]
         k = body[1].index("Denied")
         self.assertEqual([t[0] for t in B.twins([(1, k, len(body[1]))], body)], [4])
+
+    def test_a_block_that_is_mostly_coloured_is_warned(self):
+        body = "\n".join(f"x{i} = {i}" for i in range(8))
+        text = f"# T\n\n`a.py`:\n\n```python\n{body}\n```\n\n"
+        self.assertIn("5 of the 8 lines are coloured", self.render(text + "".join(f"{i + 1}. `x{i} = {i}`\n" for i in range(5)))[1])
+        self.assertNotIn("WARN", self.render(text + "".join(f"{i + 1}. `x{i} = {i}`\n" for i in range(4)))[1])
 
     def test_the_colon_of_a_label_is_not_shown_at_the_head(self):
         html = self.render("# T\n\n**Avoid:**\n\n```js\na\n```\n")[2]

@@ -213,12 +213,13 @@ class Page:
         body = [l[indent:] if l[:indent].strip() == "" else l for l in lines[i + 1:j]]
         if lang not in ("diff", "console", "text", ""):
             body = codeblock.dedent(body)
-        at, ties, notes = j + 1, None, []
+        at, ties, notes, raw = j + 1, None, [], []
         k = next((k for k in range(at, n) if lines[k].strip()), n)
         first = ITEM.match(lines[k]) if k < n else None
         if first and first.group(2)[0].isdigit() and len(first.group(1)) == indent:
             end = self.list_end(lines, k)
             notes, starts = self.items(lines[k:end])
+            raw = [" ".join(l.strip() for l in item) for item in notes]
             ties, wrong = codeblock.tie([item[0] for item in notes], body, lang == "diff")
             if wrong:
                 self.error(base + k, wrong)
@@ -232,7 +233,12 @@ class Page:
         if lang == "diff" and ties and not any(body[t[0]].startswith(("+", "-")) for t in ties):
             self.warnings.append((base + k, "every hint of this diff is on an unchanged line, and the page dims the lines that "
                                             "changed: put a hint on the line that makes the difference"))
-        pre, why = codeblock.block(body, lang, label[0] if label else said, ties or [], notes)
+        real = [l for l in body if l.strip() and not codeblock.GAP.match(l)]
+        lit = {t[0] for t in (ties or []) + codeblock.also(ties, body, lang)}
+        if len(real) >= codeblock.CROWD_LINES and len(lit) > codeblock.CROWD * len(real):
+            self.warnings.append((base + k, f"{len(lit)} of the {len(real)} lines are coloured, so the colour no longer says which matter: "
+                                            "keep the list to the lines the section rests on"))
+        pre, why = codeblock.block(body, lang, label[0] if label else said, ties or [], notes, raw)
         if why and label:
             self.warnings.append((label[2], f"{why}, so the block has no line numbers. Copy the lines the label names, "
                                       "or put a line of three dots where code is left out"))
