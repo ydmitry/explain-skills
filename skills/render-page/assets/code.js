@@ -9,7 +9,11 @@
       var note = line.nextElementSibling, bottom = line.getBoundingClientRect().bottom, hit = hits[0];
       if (!note || !hit) { return; }
       note.style.removeProperty('--shift');
-      var rects = hit.getClientRects(), at = rects[rects.length - 1], box = note.getBoundingClientRect();
+      /* a browser may report a piece in parts, one for each colour: take together those on its last row */
+      var rects = [].slice.call(hit.getClientRects()), end = rects[rects.length - 1], box = note.getBoundingClientRect();
+      var row = rects.filter(function (r) { return Math.abs(r.bottom - end.bottom) < end.height / 2; });
+      var at = { left: Math.min.apply(null, row.map(function (r) { return r.left; })), right: end.right, bottom: end.bottom, height: end.height };
+      at.width = at.right - at.left;
       note.classList.toggle('far', bottom - at.bottom > at.height / 2);
       var tip = Math.max(12, at.left + Math.min(at.width / 2, 40) - box.left - 5), shift = Math.max(0, tip + 24 - box.width);
       note.style.setProperty('--tip', tip - shift + 'px');

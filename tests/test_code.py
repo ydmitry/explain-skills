@@ -225,10 +225,10 @@ class Cards(Folder):
         from playwright.sync_api import sync_playwright
         far = "call(first, " + "argument, " * 9 + "middle, " + "argument, " * 30 + ")"
         self.render(f"# T\n\n`a.py:1-4`\n\n```python\nif held: return early({'x, ' * 60})\n    ask(child)\n{far}\n{'y = 1;  ' * 7}z = 2\n```\n\n"
-                    "1. `if held:` is first.\n2. `ask(child)` asks.\n3. `middle` is far in.\n4. `z = 2` ends.\n")
+                    "1. `if held: return early` is first.\n2. `ask(child)` asks.\n3. `middle` is far in.\n4. `z = 2` ends.\n")
         look = """() => [...document.querySelectorAll('.note')].map(n => { const h = n.previousElementSibling.querySelector('.hit').getBoundingClientRect(),
             b = n.getBoundingClientRect(), tip = b.left + parseFloat(n.style.getPropertyValue('--tip')) + 6;
-            return [n.classList.contains('far'), h.left <= tip && tip <= h.right, b.top - h.bottom < 12]; })"""
+            return [n.classList.contains('far'), h.left <= tip && tip <= Math.min(h.right, h.left + 60), b.top - h.bottom < 12]; })"""
         with sync_playwright() as p:
             browser = p.chromium.launch()
             for width in (360, 800, 1400):
