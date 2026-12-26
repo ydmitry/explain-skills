@@ -51,7 +51,7 @@ def charge(order, key):
 
 A label with the path, then a `diff` block copied from `git diff`, with its `@@` line: the page takes the line numbers from it. In a line that was replaced by one like it, the words that differ stand out.
 
-**A diff has hints too:** one on each change whose reason the line does not show. The page shows what changed; the hint says why, or what it does to a caller. The piece is copied without its `+` or `-`. When the same piece was added on several lines, copy just that: the hint goes to the first.
+**A diff has hints too:** one on each change whose reason the line does not show. The page shows what changed; the hint says why, or what it does to a caller. The piece is copied without its `+` or `-`. When the same piece was added on several lines, copy just that: all of them are coloured, and the bubble stands at the first.
 
 ````markdown
 `src/pay/retry.py`:

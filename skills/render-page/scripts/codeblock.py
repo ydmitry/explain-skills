@@ -244,6 +244,57 @@ def verdict(label) -> str:
     return f" {said}" if said else ""
 
 
+def twins(ties: list, body: list) -> list:
+    """The other places of a diff that hold the change a hint is about: [(line index, start, end)]. One change, coloured everywhere.
+    A line holds it when the hinted piece was added there too, or when its changed words are among those of the hinted line."""
+    taken, out = {t[0] for t in ties}, []
+    news = {i: [(body[i][a:b].strip(" ,"), a, b) for a, b in at] for i, at in changed(body).items() if body[i].startswith("+")}
+    for k, start, end in ties:
+        if not body[k].startswith("+"):
+            continue
+        piece, mine = body[k][start:end], {w for w, a, b in news.get(k, []) if a < end and b > start}
+        for i, line in enumerate(body):
+            if i in taken or not line.startswith("+") or line.startswith("+++ "):
+                continue
+            if piece in line:
+                at = (line.find(piece), line.find(piece) + len(piece))
+            elif news.get(i) and {w for w, _, _ in news[i]} <= mine:
+                at = (news[i][0][1], news[i][-1][2])
+            else:
+                continue
+            out.append((i, *at))
+            taken.add(i)
+    return out
+
+
+def openers(ties: list, body: list, lang: str) -> list:
+    """The lines that open a call or a list whose hinted part stands on a later line: [line index]. A part is not read without them.
+    The body of a function or of a block is no part: only ( and [ count, and a line that ends by opening a body is passed over."""
+    if LANGS.get(lang, lang) not in WORDS or LANGS.get(lang, lang) in ("yaml", "json", "css"):
+        return []
+    code = "\n".join(body)
+    for a, b, c in sorted(paint(code, lang), reverse=True):
+        if c in "cs":
+            code = code[:a] + re.sub(r"[^\n]", " ", code[a:b]) + code[b:]
+    open_at, stack, taken = [], [], {t[0] for t in ties}
+    for i, line in enumerate(code.split("\n")):
+        open_at.append(sorted(set(stack)))
+        for ch in line:
+            if ch in "([":
+                stack.append(i)
+            elif ch in ")]" and stack:
+                stack.pop()
+    lines = code.split("\n")
+    return sorted({k for t in ties for k in open_at[t[0]] if k not in taken and not re.search(r"(?:=>|\))\s*\{\s*$", lines[k])})
+
+
+def also(ties: list, body: list, lang: str) -> list:
+    """The places that are coloured with the hinted ones, without an item of their own: [(line index, start, end)]."""
+    if not ties:
+        return []
+    return twins(ties, body) if lang == "diff" else [(k, 0, 0) for k in openers(ties, body, lang)]
+
+
 def line_html(text: str, base: int, spans: list, hits: list, news=()) -> str:
     """One line of code with its colours, the pieces that hints point at and, in a diff, the words that changed (`news`).
     `spans` are places in the whole block."""
@@ -279,6 +330,7 @@ def block(body: list, lang: str, label, ties: list, notes: list):
     else:
         spans = []
     news = changed(body) if kind == "diff" else {}
+    marks = ties + also(ties, body, lang)
     out, at = [], 0
     for i, line in enumerate(body):
         cls = ["l"]
@@ -290,10 +342,11 @@ def block(body: list, lang: str, label, ties: list, notes: list):
         if GAP.match(line):
             cls.append("gap")
         here = [n for n, t in enumerate(ties, 1) if t[0] == i]
-        if here:
+        lit = any(t[0] == i for t in marks)
+        if lit:
             cls.append("on")
         gutter = f' data-n="{nums[i]}"' if nums[i] is not None else ""
-        shown = line_html(line, at, spans if here else [s for s in spans if s[2] == "c"], [(t[1], t[2]) for t in ties if t[0] == i], news.get(i, ()))
+        shown = line_html(line, at, spans if lit else [s for s in spans if s[2] == "c"], [(t[1], t[2]) for t in marks if t[0] == i and t[2]], news.get(i, ()))
         if kind == "diff" and nums[i] is None:
             shown = re.sub(r"^(@@+ .*? @@+)", r'<span class="at"><span>\1</span></span>', shown)
         indent = len(line) - len(line.lstrip())

@@ -229,6 +229,9 @@ class Page:
                                                     "that order: put the list in the order of the code"))
                 notes = [self.blocks(item, base + k + starts[m], tight=len([x for x in item if x.strip()]) == 1 or self.one_para(item))
                          for m, item in enumerate(notes)]
+        if lang == "diff" and ties and not any(body[t[0]].startswith(("+", "-")) for t in ties):
+            self.warnings.append((base + k, "every hint of this diff is on an unchanged line, and the page dims the lines that "
+                                            "changed: put a hint on the line that makes the difference"))
         pre, why = codeblock.block(body, lang, label[0] if label else said, ties or [], notes)
         if why and label:
             self.warnings.append((label[2], f"{why}, so the block has no line numbers. Copy the lines the label names, "
