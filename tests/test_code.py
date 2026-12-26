@@ -125,7 +125,7 @@ class Cards(Folder):
         code, out, html = self.render(HINTED)
         self.assertEqual(code, 0, out)
         self.assertRegex(html, r'<div class="where"><span><a href="https://example.com/stop.py#L12-L17"><code>src/stop.py:12-17</code></a></span>')
-        self.assertRegex(html, r'data-n="13"></span><span class="t" style="--i:4">    <span class="hit">ask\(child\)</span></span></span>\n<div class="note" data-h="1" style="--at:4">')
+        self.assertRegex(html, r'data-n="13"></span><span class="t" style="--i:4">    <span class="hit"><span class="f">ask</span>\(child\)</span></span></span>\n<div class="note" data-h="1" style="--at:4">')
         self.assertEqual(html.count('class="note"'), 2)
 
     def test_the_check_reads_the_hints_in_the_order_of_the_text(self):
@@ -138,6 +138,18 @@ class Cards(Folder):
         self.render("# T\n\n```sh\necho a#b # c\nx=1\n```\n\n```js\nconst s = `a ${b} c`; // d\n```\n")
         code, out = run(C, self.page, self.text, "--no-measure")
         self.assertEqual(code, 0, out)
+
+    def test_only_a_line_with_a_hint_has_the_colours_of_its_language(self):
+        html = self.render(HINTED.replace("1. `ask(child)`", "1. `if wait(child, 5):`"))[2]
+        lines = dict(re.findall(r'data-n="(\d+)"></span><span class="t"[^>]*>(.*?)</span></span>\n', html))
+        self.assertIn('<span class="hit"><span class="k">if</span> <span class="f">wait</span>(child, <span class="n">5</span>):</span>', lines["14"])
+        self.assertEqual(lines["12"], "def stop(child):")
+        self.assertEqual(lines["15"].strip(), "return True")
+
+    def test_names_that_are_set_or_called_have_a_colour(self):
+        self.assertEqual([("a", "k"), ("'x'", "s")], [("a: 'x'"[a:b], k) for a, b, k in B.paint("a: 'x'", "yaml")])
+        self.assertEqual([('"a"', "k"), ('"b"', "s")], [('{"a": "b"}'[a:b], k) for a, b, k in B.paint('{"a": "b"}', "json")])
+        self.assertEqual([("go", "f"), ("1", "n")], [("go(1)"[a:b], k) for a, b, k in B.paint("go(1)", "py")])
 
     def test_a_hint_that_fits_no_line_stops_the_page(self):
         code, out, html = self.render(HINTED.replace("`kill(child)`", "`kill(kid)`"))

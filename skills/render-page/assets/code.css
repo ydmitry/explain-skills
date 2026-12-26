@@ -12,12 +12,16 @@
   .numbered .g, .hinted .g { position: sticky; left: 0; z-index: 1; box-sizing: border-box; min-width: calc(var(--g) * 1em);
          padding: 0 1em 0 .6em; text-align: right; background: var(--surface); color: var(--text-dim); }
   pre.hinted:not(.numbered) .g { padding: 0; }
-  /* no colours of the language: a keyword is not what the reader came for. A comment steps back */
+  /* the colours of the language stand only in a line that a hint is about, so a colour says: look here. A comment steps back */
   pre .c { color: var(--text-dim); font-style: italic; }
   /* in a block with hints, the lines that carry none step back */
   .hinted .t, .hinted .t .c { color: var(--text-dim); }
   .hinted .l.on .t { color: var(--text); }
-  pre .hit { color: var(--text); font-weight: 650; }
+  .l .t :is(.k, .f, .s, .n) { color: color-mix(in srgb, var(--hue) 78%, var(--text)); }
+  .l .t .k { --hue: var(--accent); }
+  .l .t .f { --hue: var(--warn); }
+  .l .t :is(.s, .n) { --hue: var(--ok); }
+  pre .hit, .hinted .t .hit .c { color: var(--text); font-weight: 650; }
   .l.gap { color: var(--text-dim); }
   /* a diff: the tint says which lines, the stronger tint which words */
   .diff .t { color: var(--text-dim); }
