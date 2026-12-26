@@ -1,0 +1,115 @@
+# Code in a text
+
+Six forms for showing code. Each is plain Markdown, so it reads well in any viewer, and `render-page` makes a card of it.
+
+## Which form
+
+| The reader asks | Form |
+|---|---|
+| How does this code work? What does this setting or this field mean? | [Code with hints](#code-with-hints) |
+| What changed? | [A diff](#a-diff) |
+| How should I write it? What was it like before? | [A pair](#a-pair) |
+| What happens when I run it? | [A command and its output](#a-command-and-its-output) |
+| How does a call get through these files? | [A walk](#a-walk) |
+| What does this test prove? | [A test](#a-test) |
+| Where is it, or what is it called? | No block: the name in backticks, with its link |
+
+**Show code where the lines themselves are the evidence.** When the claim is how parts fit together, draw it with `draw-figures`. A block that no sentence needs is left out.
+
+## Code with hints
+
+A label, the block, and right under it a numbered list. **Each hint opens with a piece of code copied from the line it is about,** and the page puts it under that line.
+
+````markdown
+[`src/pay/retry.py:41-46`](https://github.com/acme/shop/blob/3f2c1ab/src/pay/retry.py#L41-L46)
+
+```python
+def charge(order, key):
+    for attempt in range(3):
+        reply = bank.post(order, idempotency_key=key)
+        if reply.status != 503:
+            return reply
+        time.sleep(2 ** attempt)
+```
+
+1. `idempotency_key=key` makes the retry safe: the bank charges an order once for each key, however often it is asked.
+2. `!= 503` retries only when the bank is busy. A declined card comes back at once.
+3. `2 ** attempt` waits 1, 2, then 4 seconds. The last wait is wasted: no attempt follows it.
+````
+
+**A good hint says what the line does not say itself:** why it is there, what breaks without it, what a value means, what a caller would get wrong. "Loops three times" retells the code and is left out.
+
+**It says no more than the file or a run shows.** How another system behaves, what "only" or "never" happens, which risk is the main one: check it, or leave it out.
+
+- **Two to five hints for a block,** in the order of the lines, each one or two sentences. A line that needs no hint gets none.
+- **The piece is the smallest one that stands on one line only.** When it stands on two, copy more of the line. A line that repeats whole (`return None`) is taken in order.
+- **At most about 25 lines.** Leave out what no hint and no sentence needs: a line of dots (`# ...`) marks the gap, and the label names each part (`retry.py:41-46, 60-63`). A whole file is linked, not shown.
+
+## A diff
+
+A label with the path, then a `diff` block copied from `git diff`, with its `@@` line: the page takes the line numbers from it. Hints work here too, and a piece is copied without its `+` or `-`.
+
+````markdown
+`src/pay/retry.py`:
+
+```diff
+@@ -44,3 +44,3 @@ def charge(order, key):
+-        if reply.status == 200:
++        if reply.status != 503:
+             return reply
+         time.sleep(2 ** attempt)
+```
+
+1. `reply.status != 503` stops the retry of a declined card, which had blocked 40 cards in a day.
+````
+
+Show the hunk that carries the change, not the whole diff. Imports, renames and tests get a sentence.
+
+## A pair
+
+Two labelled blocks with nothing between them: Before and After, or Avoid and Prefer. They stand side by side where both fit, so keep them short and alike in all but the point. The sentence above says what differs.
+
+````markdown
+Avoid:
+
+```python
+if status in (200, 201, 204):
+```
+
+Prefer:
+
+```python
+if reply.ok:
+```
+````
+
+For a change to real code a diff is shorter. A pair is for a rewrite where a diff would be all red and green.
+
+## A command and its output
+
+A `console` block. A line that starts with `$ ` was typed, the rest came back. Cut the output to the lines that matter, with a line of dots for the rest, and add a hint to the line the reader should look at.
+
+````markdown
+```console
+$ make test
+...
+FAILED tests/test_retry.py::test_declined - assert 3 == 1
+1 failed, 212 passed in 8.41s
+```
+
+1. `assert 3 == 1` is the bug: the card was asked three times, and once was right.
+````
+
+## A walk
+
+One path through the code, one `### ` part for each stop, at most five. Each part is one sentence that says what arrives here, then code with hints. The last hint, or a sentence, names the next stop. Say first which run is followed ("one order whose bank is busy"); a branch it does not take gets no part.
+
+## A test
+
+Code with three hints: what is set up, the one call that is tested, what is compared. The sentence after it says what the test does not show.
+
+## The label
+
+The line right above the block: a path with its lines, as code or as a link, alone or with a word or two (`Before, src/a.py:12-20:`). **The lines are numbered from it, so it names exactly the lines shown.** Read them from the file; a label that does not fit is warned of, and the block then has no numbers.
+
+**Copy code from the file, letter for letter.** Change no name, fix no fault, add no comment: what you have to say is a hint.
