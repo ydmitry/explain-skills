@@ -37,6 +37,7 @@ When the renderer prints `ERROR line N`, it wrote no page. Fix that line of the 
 | a bare web address on one line, cut with dots where the line ends | the address in angle brackets |
 | code as a card: its path at the head, numbered lines, each hint right under its line, the lines with no hint dimmed, a diff tinted with the changed words marked, a command apart from its output | a label above the block, a numbered list below it, `diff` and `console` blocks: `references/code.md` |
 | a list of the sections | the `## ` headings |
+| in a walk through code, a list of its stops before the first, and at each stop its number out of all (2/5) | three or more headings of one level numbered `1.`, `2.`, `3.`, most of them with code |
 | a switch named Skim | dims everything but headings, bold text and first sentences |
 | a switch for a light or a dark screen | follows the system until the reader picks |
 

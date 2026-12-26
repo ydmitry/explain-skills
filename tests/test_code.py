@@ -165,6 +165,22 @@ class Cards(Folder):
         self.assertIn('class="l cmd"', html)
         self.assertEqual(run(C, self.page, self.text, "--no-measure")[0], 0)
 
+    WALK = "# T\n\nOne run.\n\n## Before\n\nRead this.\n\n" + "".join(f"## {n}. Stop `s{n}`\n\nHere.\n\n```python\nx = {n}\n```\n\n" for n in (1, 2, 3)) + "## After\n\nEnd.\n"
+
+    def test_a_walk_lists_its_stops_once_and_says_at_each_how_many_there_are(self):
+        code, out, html = self.render(self.WALK)
+        self.assertEqual(html.count('class="stops"'), 1)
+        self.assertLess(html.index("Read this."), html.index('class="stops"'))
+        self.assertLess(html.index('class="stops"'), html.index('<h2 id="1-stop-s1">'))
+        self.assertLess(html.index('<h2 id="3-stop-s3">'), html.index("After</h2>"))
+        self.assertEqual(re.findall(r'data-of="/3">(\d)</span>', html), ["1", "2", "3"])
+        code, out = run(C, self.page, self.text)
+        self.assertEqual(code, 0, out)          # the list is no part of the text's words, and fits on a phone
+
+    def test_numbered_headings_that_are_no_walk_get_no_list(self):
+        for text in (self.WALK.replace("## 2.", "## 4."), self.WALK.replace("```python", "").replace("```", ""), self.WALK.replace("## 3. ", "## ")):
+            self.assertNotIn('<nav class="stop', self.render(text)[2])
+
     def test_a_diff_with_no_path_at_its_head_is_warned(self):
         diff = "```diff\n-y = 1\n+y = 2\n```\n"
         self.assertIn("WARN line 5: a diff with no path", self.render("# T\n\nMake this change today, in both of the services:\n\n" + diff)[1])

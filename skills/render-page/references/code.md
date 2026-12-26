@@ -44,7 +44,8 @@ def charge(order, key):
 - **The first sentence says the point.** The page shows it dark and lets the sentences after it step back, as it does with the lines that carry no hint.
 - **Two to five hints for a block,** in the order of the lines, each one or two sentences. A line that needs no hint gets none.
 - **The piece is the smallest one that stands on one line only.** When it stands on two, copy more of the line. A line that repeats whole (`return None`) is taken in order.
-- **At most about 25 lines.** Leave out what no hint and no sentence needs: a line of dots (`# ...`) marks the gap, and the label names each part (`retry.py:41-46, 60-63`). A whole file is linked, not shown.
+- **At most about 25 lines.** Leave out what no hint and no sentence needs: a line of dots (`# ...`) marks the gap, and the label names each part (`retry.py:41-46, 60-63`).
+- **A whole file is linked, not shown, also when the request names it.** A reader who asks for a file wants to understand it: show the parts that the text explains, each with its lines, and link the file once for the rest. Say in the report which lines are shown. Cutting the file into blocks one after the other is showing it whole.
 
 ## A diff
 
@@ -105,7 +106,9 @@ FAILED tests/test_retry.py::test_declined - assert 3 == 1
 
 ## A walk
 
-One path through the code, one `### ` part for each stop, at most five. Each part is one sentence that says what arrives here, then code with hints. The last hint, or a sentence, names the next stop. Say first which run is followed ("one order whose bank is busy"); a branch it does not take gets no part.
+One path through the code, with a part for each stop, at most seven. **Number the stops in their headings,** all at one level: `## 1. The command line becomes a call`, `## 2. ...`. The page then lists them before the first and says at each how many there are (2/5), so the text holds no such list. A part that is no stop (what to know first, where to read next) gets no number.
+
+Each part is one sentence that says what arrives here, then code with hints. The last hint, or a sentence, names the next stop. Say first which run is followed ("one order whose bank is busy"); a branch it does not take gets no part.
 
 ## A test
 

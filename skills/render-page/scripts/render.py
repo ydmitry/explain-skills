@@ -2,7 +2,7 @@
 """Render a Markdown text as one HTML page: python3 render.py TEXT [-o PAGE] [--title T] [--figures DIR]
 
 The page says what the text says and nothing else: the only words it adds are a list of the sections and
-two switches, in a bar. It asks the network for nothing. A `Figure: <sentence>` line becomes the Nth figure,
+two switches, in a bar, and in a walk through code a list of its stops. It asks the network for nothing. A `Figure: <sentence>` line becomes the Nth figure,
 taken from fig-N.svg in figures/<name of the text>/ beside the text (or DIR), with the sentence as caption.
 
 What it renders: headings, paragraphs, bold, italic, strike, code, links, lists that nest, tables, fenced
@@ -238,7 +238,7 @@ class Page:
                                       "with at most a few words, and the sentence before that"))
         if len(body) > codeblock.LONG:
             self.warnings.append((no, f"a block of {len(body)} lines: nobody reads it through. Keep the lines that a hint or a sentence is "
-                                      "about, with a line of three dots for the rest, and link the file"))
+                                      "about, with a line of three dots for the rest, and link the file. That also answers a request for the whole file"))
         if not label and not ties:
             return pre, at
         head = ""
@@ -440,6 +440,33 @@ def token_css() -> str:
             '@media (prefers-color-scheme: dark) {\n:root:not([data-theme="light"]) {\n' + dark + "\n}\n}")
 
 
+STOP = re.compile(r'<h([23]) id="([^"]+)">(\d+)\. (.*?)</h\1>')
+MIN_STOPS = 3
+
+
+def walk(body: str) -> str:
+    """The page with the way through a walk drawn in. A walk is a run of headings of one level numbered 1, 2, 3 and on,
+    most of them with code: its stops are listed before the first, and the number of each says of how many (2/5)."""
+    for level in "23":
+        heads = [m for m in STOP.finditer(body) if m.group(1) == level]
+        if len(heads) < MIN_STOPS or [int(m.group(3)) for m in heads] != list(range(1, len(heads) + 1)):
+            continue
+        ends = [m.start() for m in heads[1:]] + [len(body)]
+        if 2 * sum("<pre" in body[m.end():end] for m, end in zip(heads, ends)) <= len(heads):
+            continue
+        items = []
+        for m in heads:
+            name = re.sub(r"</?a\b[^>]*>", "", m.group(4))       # a link cannot stand in a link
+            items.append(f'<li><a href="#{m.group(2)}">{name}</a></li>')
+        listed = f'<nav class="stops" data-chrome aria-label="The stops of this walk"><ol>{"".join(items)}</ol></nav>\n'
+        first = heads[0].start()
+        after = STOP.sub(lambda m: m.group(0) if m.group(1) != level else
+                         f'<h{level} id="{m.group(2)}"><span class="nth" data-of="/{len(heads)}">{m.group(3)}</span>'
+                         f'<span class="dot">.</span> {m.group(4)}</h{level}>', body[first:])
+        return body[:first] + listed + after
+    return body
+
+
 def code_css() -> str:
     """The look of the code cards, shared with the pages of render-presentation."""
     return (HERE.parent / "assets" / "code.css").read_text().strip()
@@ -462,7 +489,7 @@ def render(text_path: Path, figures: Path = None, title: str = None):
     toc = "\n".join(f'    <a href="#{slug}">{words}</a>' for slug, words in page.sections)
     out = (HERE.parent / "assets" / "page.html").read_text()
     for key, value in (("{{title}}", html.escape(page.title, quote=False)), ("{{tokens}}", token_css()), ("{{code}}", code_css()),
-                       ("{{toc}}", toc), ("{{body}}", body)):
+                       ("{{toc}}", toc), ("{{body}}", walk(body))):
         out = out.replace(key, value, 1)
     return out, page
 

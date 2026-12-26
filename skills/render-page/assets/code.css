@@ -69,3 +69,13 @@
     .numbered { --g: 3; }
     .numbered .g, .hinted .g { padding: 0 .7em 0 .3em; }
   }
+
+  /* a walk: its stops listed once, and the number of each stop says of how many */
+  .stops { margin: 32px 0 16px; font-size: 15px; line-height: 1.45; }
+  .stops ol { margin: 0; }
+  .stops li { margin: 0 0 4px; color: var(--text-dim); }
+  main .stops a { text-decoration: none; }
+  main .stops a:hover, main .stops a:focus-visible { text-decoration: underline; }
+  main .stops code { background: none; border: 0; padding: 0; text-decoration: none; }
+  .nth::after { content: attr(data-of); color: var(--text-dim); font-weight: 400; }
+  .dot { display: none; }
