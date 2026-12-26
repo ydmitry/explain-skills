@@ -334,6 +334,17 @@ class Cards(Folder):
         self.assertIn("<ol>", flat(html))
         self.assertNotIn('class="card', html)
 
+    def test_hints_of_which_none_fits_are_warned_of_and_stay_a_list(self):
+        block = "# T\n\nIt asks the child to stop:\n\n```python\nask(child)\nwait(child)\n```\n\n"
+        code, out, html = self.render(block + "1. `ask(kid)` asks first.\n2. **`kill(kid)`** comes last.\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN line 10: ", out)
+        self.assertIn("`ask(kid)`", out)
+        self.assertIn("<ol>", flat(html))
+        self.assertNotIn("WARN", self.render(block + "1. Run `make`.\n2. Read the end.\n")[1])                    # an ordinary list
+        self.assertNotIn("WARN", self.render(block + "1. `make` builds it.\n2. Then read the end.\n")[1])         # not every item opens with code
+        self.assertNotIn("WARN", self.render(block + "Then do this:\n\n1. `make` builds it.\n2. `go` runs it.\n")[1])  # a sentence in between
+
 
 @unittest.skipUnless(HAS_BROWSER, "playwright is not installed")
 class Measured(Folder):

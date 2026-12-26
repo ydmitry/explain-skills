@@ -7,7 +7,7 @@ taken from fig-N.svg in figures/<name of the text>/ beside the text (or DIR), wi
 
 What it renders: headings, paragraphs, bold, italic, strike, code, links, lists that nest, tables, fenced
 code (codeblock.py: a path above it, hints below it, diff, console, a pair), quotes, rules, local pictures. What it cannot render it refuses, with the line: raw HTML, a `mermaid`
-block, a picture from the web, a footnote, a mark with no figure file, a hint that fits no line of its code. Then it writes no page.
+block, a picture from the web, a footnote, a mark with no figure file, a hint that fits no line of its code when others do. Then it writes no page.
 
 Prints the page's path and a line such as `Page written: 4 sections, 2 figures.`, or `ERROR line N: ...` lines and
 a last line that starts with `FIX` (exit 1).
@@ -223,6 +223,11 @@ class Page:
             ties, wrong = codeblock.tie([item[0] for item in notes], body, lang == "diff")
             if wrong:
                 self.error(base + k, wrong)
+            heads = [codeblock.SPAN.match(item[0]) for item in notes]
+            if not ties and not wrong and all(heads):
+                self.warnings.append((base + k, f"every item of the list below the code opens with code, as a hint does, and no line of the "
+                                                f"code holds `{heads[0].group(2)}`. Copy the piece letter for letter from its line, or put a "
+                                                "sentence between the code and an ordinary list"))
             if ties:
                 at = end
                 if [t[0] for t in ties] != sorted(t[0] for t in ties):
