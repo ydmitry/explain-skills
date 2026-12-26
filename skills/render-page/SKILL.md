@@ -35,7 +35,7 @@ When the renderer prints `ERROR line N`, it wrote no page. Fix that line of the 
 | links in the colour of the text, with a soft underline that turns to the accent under a finger or a mouse | the text's links |
 | a row of chips for a line that is mostly links, such as a list of sources: three links or more that hold half its words | the same links; the commas between them are hidden |
 | a bare web address on one line, cut with dots where the line ends | the address in angle brackets |
-| code as a card: its path at the head, numbered lines, each hint right under its line, a diff tinted, a command apart from its output | a label above the block, a numbered list below it, `diff` and `console` blocks: `references/code.md` |
+| code as a card: its path at the head, numbered lines, each hint right under its line, the lines with no hint dimmed, a diff tinted with the changed words marked, a command apart from its output | a label above the block, a numbered list below it, `diff` and `console` blocks: `references/code.md` |
 | a list of the sections | the `## ` headings |
 | a switch named Skim | dims everything but headings, bold text and first sentences |
 | a switch for a light or a dark screen | follows the system until the reader picks |

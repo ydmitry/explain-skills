@@ -219,20 +219,23 @@ class Page:
         if first and first.group(2)[0].isdigit() and len(first.group(1)) == indent:
             end = self.list_end(lines, k)
             notes, starts = self.items(lines[k:end])
-            ties, wrong = codeblock.tie([item[0] for item in notes], body)
+            ties, wrong = codeblock.tie([item[0] for item in notes], body, lang == "diff")
             if wrong:
                 self.error(base + k, wrong)
             if ties:
                 at = end
                 if [t[0] for t in ties] != sorted(t[0] for t in ties):
-                    self.warnings.append((base + k, "the hints are not in the order of their lines, so their numbers jump on the "
-                                                    "page: put the list in the order of the code"))
+                    self.warnings.append((base + k, "the hints are not in the order of their lines, and the page shows them in "
+                                                    "that order: put the list in the order of the code"))
                 notes = [self.blocks(item, base + k + starts[m], tight=len([x for x in item if x.strip()]) == 1 or self.one_para(item))
                          for m, item in enumerate(notes)]
         pre, why = codeblock.block(body, lang, label[0] if label else said, ties or [], notes)
         if why and label:
             self.warnings.append((label[2], f"{why}, so the block has no line numbers. Copy the lines the label names, "
                                       "or put a line of three dots where code is left out"))
+        if lang == "diff" and not label:
+            self.warnings.append((no, "a diff with no path at its head. Put the path on a line of its own right above it, "
+                                      "with at most a few words, and the sentence before that"))
         if len(body) > codeblock.LONG:
             self.warnings.append((no, f"a block of {len(body)} lines: nobody reads it through. Keep the lines that a hint or a sentence is "
                                       "about, with a line of three dots for the rest, and link the file"))
@@ -241,7 +244,8 @@ class Page:
         head = ""
         if label:
             count = codeblock.counts(body) if lang == "diff" else ""
-            head = f'<div class="where"><span>{self.inline(label[1], label[2])}</span>{count}</div>\n'
+            said = re.sub(r":(\W*)$", r"\1", label[1])     # the colon leads to the block; at the head of a card it leads nowhere
+            head = f'<div class="where{codeblock.verdict(label[0])}"><span>{self.inline(said, label[2])}</span>{count}</div>\n'
         wide = max((len(l) for l in body), default=0)
         return f'<div class="card{" noted" if ties else ""}" style="--w:{wide}">\n{head}{pre}\n</div>', at
 
@@ -370,8 +374,8 @@ def pairs(blocks: list) -> list:
     """Two labelled code blocks with no hints, one right after the other, become one pair: side by side where both fit."""
     out = []
     for b in blocks:
-        wide = re.match(r'<div class="card" style="--w:(\d+)">\n<div class="where">', b)
-        last = re.match(r'<div class="card" style="--w:(\d+)">\n<div class="where">', out[-1]) if out else None
+        wide = re.match(r'<div class="card" style="--w:(\d+)">\n<div class="where[ a-z]*">', b)
+        last = re.match(r'<div class="card" style="--w:(\d+)">\n<div class="where[ a-z]*">', out[-1]) if out else None
         if wide and last:
             out[-1] = f'<div class="pair" style="--w:{max(int(wide.group(1)), int(last.group(1)))}">\n{out[-1]}\n{b}\n</div>'
         else:
@@ -405,7 +409,10 @@ def first_sentence_end(s: str):
         head, tail = s[:end], s[end:]
         if not tail.strip() or ABBREV.search(s[:m.start() + 1]) or tail.lstrip()[:1].islower():
             continue
-        if head.count("`") % 2 or head.count("**") % 2 or head.count("__") % 2 or head.count("[") != head.count("]") \
+        if head.count("`") % 2:
+            continue
+        head = re.sub(r"(`+).+?\1", "", head)       # a star or a bracket inside code opens nothing
+        if head.count("**") % 2 or head.count("__") % 2 or head.count("[") != head.count("]") \
                 or head.count("(") != head.count(")") or len(re.findall(r"(?<![\w*])[*_](?=\S)|(?<=\S)[*_](?![\w*])", re.sub(r"\*\*|__", "", head))) % 2:
             continue
         return end

@@ -18,7 +18,7 @@ Six forms for showing code. Each is plain Markdown, so it reads well in any view
 
 ## Code with hints
 
-A label, the block, and right under it a numbered list. **Each hint opens with a piece of code copied from the line it is about,** and the page puts it under that line.
+A label, the block, and right under it a numbered list. **Each hint opens with a piece of code copied from the line it is about,** and the page puts it under that line. The list's numbers are not shown: the place says which line a hint is about.
 
 ````markdown
 [`src/pay/retry.py:41-46`](https://github.com/acme/shop/blob/3f2c1ab/src/pay/retry.py#L41-L46)
@@ -41,13 +41,16 @@ def charge(order, key):
 
 **It says no more than the file or a run shows.** How another system behaves, what "only" or "never" happens, which risk is the main one: check it, or leave it out.
 
+- **The first sentence says the point.** The page shows it dark and lets the sentences after it step back, as it does with the lines that carry no hint.
 - **Two to five hints for a block,** in the order of the lines, each one or two sentences. A line that needs no hint gets none.
 - **The piece is the smallest one that stands on one line only.** When it stands on two, copy more of the line. A line that repeats whole (`return None`) is taken in order.
 - **At most about 25 lines.** Leave out what no hint and no sentence needs: a line of dots (`# ...`) marks the gap, and the label names each part (`retry.py:41-46, 60-63`). A whole file is linked, not shown.
 
 ## A diff
 
-A label with the path, then a `diff` block copied from `git diff`, with its `@@` line: the page takes the line numbers from it. Hints work here too, and a piece is copied without its `+` or `-`.
+A label with the path, then a `diff` block copied from `git diff`, with its `@@` line: the page takes the line numbers from it. In a line that was replaced by one like it, the words that differ stand out.
+
+**A diff has hints too:** one on each change whose reason the line does not show. The page shows what changed; the hint says why, or what it does to a caller. The piece is copied without its `+` or `-`. When the same piece was added on several lines, copy just that: the hint goes to the first.
 
 ````markdown
 `src/pay/retry.py`:
@@ -67,7 +70,7 @@ Show the hunk that carries the change, not the whole diff. Imports, renames and 
 
 ## A pair
 
-Two labelled blocks with nothing between them: Before and After, or Avoid and Prefer. They stand side by side where both fit, so keep them short and alike in all but the point. The sentence above says what differs.
+Two labelled blocks with nothing between them: Before and After, or Avoid and Prefer. They stand side by side where both fit, so keep them short and alike in all but the point. The sentence above says what differs. Avoid gets a cross and Prefer a check; Before and After get neither.
 
 ````markdown
 Avoid:
@@ -110,6 +113,6 @@ Code with three hints: what is set up, the one call that is tested, what is comp
 
 ## The label
 
-The line right above the block: a path with its lines, as code or as a link, alone or with a word or two (`Before, src/a.py:12-20:`). **The lines are numbered from it, so it names exactly the lines shown.** Read them from the file; a label that does not fit is warned of, and the block then has no numbers.
+The line right above the block: a path with its lines, as code or as a link, alone or with a few words (`Before, src/a.py:12-20:`). A sentence is no label: put it in the paragraph before. A diff always has a label. **The lines are numbered from it, so it names exactly the lines shown.** Read them from the file; a label that does not fit is warned of, and the block then has no numbers.
 
 **Copy code from the file, letter for letter.** Change no name, fix no fault, add no comment: what you have to say is a hint.
