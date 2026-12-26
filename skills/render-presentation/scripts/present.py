@@ -120,7 +120,7 @@ def present(path: Path, figures: Path = None):
     if deck.errors:
         return None, deck, slides
     page = (HERE.parent / "assets" / "deck.html").read_text()
-    for key, value in (("{{title}}", html.escape(deck.title, quote=False)), ("{{tokens}}", render.token_css()), ("{{code}}", render.code_css()),
+    for key, value in (("{{title}}", html.escape(deck.title, quote=False)), ("{{tokens}}", render.token_css()), ("{{code}}", render.code_css()), ("{{codejs}}", render.code_js()),
                        ("{{slides}}", "\n".join(out))):
         page = page.replace(key, value, 1)
     return page, deck, slides

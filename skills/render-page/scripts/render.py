@@ -472,6 +472,11 @@ def code_css() -> str:
     return (HERE.parent / "assets" / "code.css").read_text().strip()
 
 
+def code_js() -> str:
+    """What puts the tip of a hint's bubble under its piece of code, shared with render-presentation too."""
+    return (HERE.parent / "assets" / "code.js").read_text().strip()
+
+
 def render(text_path: Path, figures: Path = None, title: str = None):
     """(the page as a string or None, the page's Page with errors, sections and figure count)."""
     figures = figures or text_path.parent / "figures" / text_path.stem
@@ -488,7 +493,7 @@ def render(text_path: Path, figures: Path = None, title: str = None):
         return None, page
     toc = "\n".join(f'    <a href="#{slug}">{words}</a>' for slug, words in page.sections)
     out = (HERE.parent / "assets" / "page.html").read_text()
-    for key, value in (("{{title}}", html.escape(page.title, quote=False)), ("{{tokens}}", token_css()), ("{{code}}", code_css()),
+    for key, value in (("{{title}}", html.escape(page.title, quote=False)), ("{{tokens}}", token_css()), ("{{code}}", code_css()), ("{{codejs}}", code_js()),
                        ("{{toc}}", toc), ("{{body}}", walk(body))):
         out = out.replace(key, value, 1)
     return out, page

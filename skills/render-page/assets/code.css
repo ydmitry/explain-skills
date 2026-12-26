@@ -17,7 +17,7 @@
   /* in a block with hints, the lines that carry none step back */
   .hinted .t, .hinted .t .c { color: var(--text-dim); }
   .hinted .l.on .t { color: var(--text); }
-  pre .hit { color: var(--text); font-weight: 650; background: color-mix(in srgb, var(--accent) 15%, transparent); }
+  pre .hit { color: var(--text); font-weight: 650; }
   .l.gap { color: var(--text-dim); }
   /* a diff: the tint says which lines, the stronger tint which words */
   .diff .t { color: var(--text-dim); }
@@ -26,7 +26,6 @@
   .diff .del, .diff .del .g { background: color-mix(in srgb, var(--error) 6%, var(--surface)); }
   .diff .add .new { background: color-mix(in srgb, var(--ok) 26%, transparent); }
   .diff .del .new { background: color-mix(in srgb, var(--error) 20%, transparent); }
-  .diff .l .hit.new { background: color-mix(in srgb, var(--accent) 15%, transparent); }
   .diff:not(.numbered):not(.hinted) .g { width: 14px; }
   .diff .at > span { display: none; }
   .diff .at::before { content: "⋯"; }
@@ -51,19 +50,25 @@
   .pair { display: grid; gap: 14px; margin: 0 0 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--w) * 1ch + 36px)), 1fr)); font: 14px/1.55 var(--font-mono); }
   .pair .card { margin: 0; font-family: var(--font-body); min-width: 0; }
 
-  /* a hint reads as a note set under its line: a rule at its left, no box, no number. Its first sentence is dark, the rest steps back */
+  /* a hint is a bubble under its line, and its tip touches the piece it is about (code.js finds the place; --at is where the
+     piece starts, in characters, for a page without scripts). Its first sentence is dark, the rest steps back */
   .noted pre { container-type: inline-size; }
-  .noted .note { position: sticky; left: 0; box-sizing: border-box; width: 100cqw; white-space: normal;
-         padding: 1px 16px 0 calc(var(--g) / var(--note) * 1em); margin: 1px 0 9px; font: calc(var(--note) * 1em)/1.45 var(--font-body); color: var(--text); }
-  .noted .note::before { content: ""; position: absolute; left: calc((var(--g) / var(--note) - .62) * 1em); top: 3px; bottom: 1px; width: 2px;
-         border-radius: 1px; background: color-mix(in srgb, var(--accent) 55%, transparent); }
-  .noted .note:last-child { margin-bottom: 0; }
+  .noted .note { --left: calc(var(--g) / var(--note) * 1em - 1px); position: sticky; left: calc(var(--left) + var(--shift, 0px)); box-sizing: border-box; width: fit-content;
+         max-width: calc(100cqw - var(--left) - 14px); margin: 7px 0 11px calc(var(--left) + var(--shift, 0px)); padding: 7px 12px; white-space: normal;
+         font: calc(var(--note) * 1em)/1.45 var(--font-body); color: var(--text); background: var(--bg); border: 1px solid var(--muted-line); border-radius: 9px; }
+  .noted .note::before { content: ""; position: absolute; top: -6px; left: var(--tip, calc((var(--at) * .6 + .6) / var(--note) * 1em)); width: 10px; height: 10px;
+         background: var(--bg); border: solid var(--muted-line); border-width: 1px 0 0 1px; transform: rotate(45deg); }
+  .noted .note.far::before, .noted .note + .note::before { display: none; }
+  .noted .note + .note { margin-top: -5px; }
+  .noted .note:last-child { margin-bottom: 4px; }
   .noted .note .rest { color: var(--text-dim); }
   .noted .note code { background: none; border: 0; padding: 0; font-size: .9em; overflow-wrap: anywhere; }
-  /* a line with a hint wraps, so that the piece the hint is about is on screen; the others scroll */
+  /* a line with a hint wraps, so that the piece the hint is about is on screen, unless one row shows it (.one); the others scroll */
   .noted .l.on { width: 100cqw; }
   .noted .l.on .t { flex: 1 1 0; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere;
                     padding-left: calc((var(--i) + 2) * 1ch); text-indent: calc((var(--i) + 2) * -1ch); }
+  .noted .l.on.one { width: auto; }
+  .noted .l.on.one .t { flex: 1 0 auto; white-space: pre; overflow-wrap: normal; padding-left: 0; text-indent: 0; }
   @media (max-width: 600px) {
     .card pre, .pair { font-size: 13px; }
     .numbered { --g: 3; }

@@ -18,7 +18,7 @@ Six forms for showing code. Each is plain Markdown, so it reads well in any view
 
 ## Code with hints
 
-A label, the block, and right under it a numbered list. **Each hint opens with a piece of code copied from the line it is about,** and the page puts it under that line. The list's numbers are not shown: the place says which line a hint is about.
+A label, the block, and right under it a numbered list. **Each hint opens with a piece of code copied from the line it is about,** and the page puts it in a bubble under that line, with the tip on the piece. The list's numbers are not shown: the place says which line a hint is about.
 
 ````markdown
 [`src/pay/retry.py:41-46`](https://github.com/acme/shop/blob/3f2c1ab/src/pay/retry.py#L41-L46)

@@ -8,7 +8,7 @@ The text stays plain Markdown. What makes a card more than a box:
                With no label, a path with lines at the end of the sentence above (... in `src/a.py:12-20`:) numbers them too.
   hints        a numbered list right below the block, each item opening with a piece of code copied from the line it is
                about: 1. `retries = 3` caps the attempts. The piece must stand on one line of the block, else it is refused.
-               The page shows each hint right under its line, and wraps that line so that the piece is never cut off.
+               The page shows each hint in a bubble under its line whose tip touches the piece, and never cuts the piece off.
   ```diff      lines that start with + or - are tinted and counted; an @@ line numbers them. Where a line was replaced by
                one like it, the words that differ stand out.
   ```console   lines that start with "$ " are what was typed, the rest is what came back.
@@ -266,7 +266,7 @@ def block(body: list, lang: str, label, ties: list, notes: list):
             shown = re.sub(r"^(@@+ .*? @@+)", r'<span class="at"><span>\1</span></span>', shown)
         indent = len(line) - len(line.lstrip())
         out.append(f'<span class="{" ".join(cls)}"><span class="g"{gutter}></span><span class="t" style="--i:{indent}">{shown}</span></span>')
-        out += [f'<div class="note" data-h="{n}">{notes[n - 1]}</div>' for n in here]
+        out += [f'<div class="note" data-h="{n}" style="--at:{ties[n - 1][1]}">{notes[n - 1]}</div>' for n in here]
         at += len(line) + 1
     flags = [c for c, on in (("numbered", any(n is not None for n in nums)), ("hinted", bool(ties)), (kind, kind != "code")) if on]
     cls = f' class="{" ".join(flags)}"' if flags else ""
