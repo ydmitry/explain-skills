@@ -6,8 +6,10 @@
       var hits = line.querySelectorAll('.hit'), edge = line.closest('pre').getBoundingClientRect().right - 12;
       line.classList.add('one');
       if ([].some.call(hits, function (h) { return h.getBoundingClientRect().right > edge; })) { line.classList.remove('one'); }
-      var note = line.nextElementSibling, bottom = line.getBoundingClientRect().bottom, hit = hits[0];
-      if (!note || !hit) { return; }
+      var note = line.nextElementSibling, bottom = line.getBoundingClientRect().bottom, k = 0;
+      while (note && note.hidden) { note = note.nextElementSibling; k += 1; }
+      var hit = hits[Math.min(k, hits.length - 1)];
+      if (!note || !note.classList.contains('note') || !hit) { return; }
       note.style.removeProperty('--shift');
       /* a browser may report a piece in parts, one for each colour: take together those on its last row */
       var rects = [].slice.call(hit.getClientRects()), end = rects[rects.length - 1], box = note.getBoundingClientRect();

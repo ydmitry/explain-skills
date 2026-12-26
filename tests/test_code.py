@@ -198,6 +198,29 @@ class Cards(Folder):
         self.assertIn("WARN line 5: a diff with no path", self.render("# T\n\nMake this change today, in both of the services:\n\n" + diff)[1])
         self.assertNotIn("WARN", self.render("# T\n\n`a.py`:\n\n" + diff)[1])
 
+    def test_a_diff_with_hints_on_unchanged_lines_only_is_warned(self):
+        text = "# T\n\n`a.py`:\n\n```diff\n try:\n-y = 1\n+y = 2\n```\n\n1. `%s` is it.\n"
+        self.assertIn("every hint of this diff is on an unchanged line", self.render(text % "try:")[1])
+        self.assertNotIn("WARN", self.render(text % "y = 2")[1])
+
+    def test_a_change_made_twice_is_coloured_twice_with_one_bubble(self):
+        html = self.render("# T\n\n`a.py`:\n\n```diff\n+ask(A, B)\n wait(A, B)\n+kill(A, B)\n```\n\n1. `A, B` catches both.\n")[2]
+        self.assertEqual(re.findall(r'<span class="(l [^"]*)">', html), ["l add on", "l add on"])
+        self.assertEqual(html.count('class="note"'), 1)
+
+    def test_the_line_that_opens_a_call_is_coloured_with_its_hinted_part(self):
+        body = ["prompt = build(goal,", "               notes,  # (", "               last(run))", "send(prompt)"]
+        self.assertEqual(B.openers([(2, 15, 19)], body, "python"), [0])
+        self.assertEqual(B.openers([(3, 0, 4)], body, "python"), [])
+        self.assertEqual(B.openers([(1, 2, 5)], ["it('works', () => {", "  run();", "});"], "js"), [])
+        self.assertEqual(B.openers([(1, 2, 5)], ["wait({", "  sha,", "});"], "js"), [0])
+        self.assertEqual(B.openers([(1, 2, 5)], ["command: [", "  a,", "]"], "yaml"), [])
+
+    def test_a_change_made_twice_beside_other_changes_is_coloured_twice(self):
+        body = ["-with quiet(Gone):  # was gone", "+with quiet(Gone, Denied):  # gone or dead", " kill()", "-with quiet(Gone):", "+with quiet(Gone, Denied):"]
+        k = body[1].index("Denied")
+        self.assertEqual([t[0] for t in B.twins([(1, k, len(body[1]))], body)], [4])
+
     def test_the_colon_of_a_label_is_not_shown_at_the_head(self):
         html = self.render("# T\n\n**Avoid:**\n\n```js\na\n```\n")[2]
         self.assertIn('<div class="where no"><span><strong>Avoid</strong></span></div>', html)

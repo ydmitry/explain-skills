@@ -62,8 +62,9 @@
          font: calc(var(--note) * 1em)/1.45 var(--font-body); color: var(--text); background: var(--bg); border: 1px solid var(--muted-line); border-radius: 9px; }
   .noted .note::before { content: ""; position: absolute; top: -6px; left: var(--tip, calc((var(--at) * .6 + .6) / var(--note) * 1em)); width: 10px; height: 10px;
          background: var(--bg); border: solid var(--muted-line); border-width: 1px 0 0 1px; transform: rotate(45deg); }
-  .noted .note.far::before, .noted .note + .note::before { display: none; }
-  .noted .note + .note { margin-top: -5px; }
+  .noted .note[hidden] { display: none; }
+  .noted .note.far::before, .noted .note:not([hidden]) + .note::before { display: none; }
+  .noted .note:not([hidden]) + .note { margin-top: -5px; }
   .noted .note:last-child { margin-bottom: 4px; }
   .noted .note .rest { color: var(--text-dim); }
   .noted .note code { background: none; border: 0; padding: 0; font-size: .9em; overflow-wrap: anywhere; }
