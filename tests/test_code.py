@@ -45,6 +45,29 @@ class Label(unittest.TestCase):
             self.assertIsNone(B.label_of(line), line)
 
 
+    def test_a_few_more_words_are_a_label_when_a_path_and_a_colon_say_so(self):
+        self.assertEqual(B.label_of("`docker-compose.yml`, the end of `openclaw-cli`:")["ext"], "yml")
+        self.assertIsNone(B.label_of("It then looks at the clock in `src/a.py`:"))
+
+    def test_a_label_that_judges_its_code_says_so(self):
+        for line, said in (("Avoid:", " no"), ("**Prefer:**", " yes"), ("Before:", ""), ("`do.py:3`", "")):
+            self.assertEqual(B.verdict(B.label_of(line)), said, line)
+
+
+class Changed(unittest.TestCase):
+    def words(self, *body):
+        return {k: [body[k][a:b] for a, b in v] for k, v in B.changed(list(body)).items()}
+
+    def test_the_words_that_differ_are_found(self):
+        self.assertEqual(self.words("-if status == 200:", "+if status != 503:"), {0: ["==", "200"], 1: ["!=", "503"]})
+        self.assertEqual(self.words(" x", "-f(a)", "-g(a)", "+f(a, b)", "+g(a)"), {3: [", b"]})
+
+    def test_lines_that_did_not_replace_one_another_are_left_alone(self):
+        self.assertEqual(self.words("-import os", "+return total * 2"), {})
+        self.assertEqual(self.words("-a = 1", "+a = 2", "+b = 3"), {})
+        self.assertEqual(self.words("--- a/x.py", "+++ b/x.py", "@@ -1 +1 @@", "+x"), {})
+
+
 class Numbers(unittest.TestCase):
     def nums(self, body, label, kind="code"):
         return B.numbers(body.split("\n"), B.label_of(label), kind)
@@ -87,6 +110,11 @@ class Tie(unittest.TestCase):
         ties, _ = B.tie(["`return True` when it stopped", "`return True` after the kill"], self.BODY)
         self.assertEqual([t[0] for t in ties], [3, 5])
 
+    def test_the_same_change_made_twice_in_a_diff_is_hinted_at_the_first(self):
+        body = ["-ask(A)", "+ask(A, B)", " wait()", "-kill(A)", "+kill(A, B)"]
+        self.assertEqual(B.tie(["`A, B` catches both"], body, True)[0], [(1, 5, 9)])
+        self.assertIn("stands on 2 lines", B.tie(["`A, B` catches both"], body)[1])
+
     def test_a_piece_that_is_not_there_beside_others_is_refused(self):
         self.assertIn("no line of the code holds", B.tie(["`ask(child)` asks", "`kill(kid)` kills"], self.BODY)[1])
         self.assertIn("does not open with a piece", B.tie(["`ask(child)` asks", "Then it is killed"], self.BODY)[1])
@@ -97,7 +125,7 @@ class Cards(Folder):
         code, out, html = self.render(HINTED)
         self.assertEqual(code, 0, out)
         self.assertRegex(html, r'<div class="where"><span><a href="https://example.com/stop.py#L12-L17"><code>src/stop.py:12-17</code></a></span>')
-        self.assertRegex(html, r'data-n="13" data-h="1"></span><span class="t" style="--i:4">    <span class="hit">ask\(child\)</span></span></span>\n<div class="note" data-h="1">')
+        self.assertRegex(html, r'data-n="13"></span><span class="t" style="--i:4">    <span class="hit">ask\(child\)</span></span></span>\n<div class="note" data-h="1">')
         self.assertEqual(html.count('class="note"'), 2)
 
     def test_the_check_reads_the_hints_in_the_order_of_the_text(self):
@@ -137,6 +165,33 @@ class Cards(Folder):
         self.assertIn('class="l cmd"', html)
         self.assertEqual(run(C, self.page, self.text, "--no-measure")[0], 0)
 
+    def test_a_diff_with_no_path_at_its_head_is_warned(self):
+        diff = "```diff\n-y = 1\n+y = 2\n```\n"
+        self.assertIn("WARN line 5: a diff with no path", self.render("# T\n\nMake this change today, in both of the services:\n\n" + diff)[1])
+        self.assertNotIn("WARN", self.render("# T\n\n`a.py`:\n\n" + diff)[1])
+
+    def test_the_colon_of_a_label_is_not_shown_at_the_head(self):
+        html = self.render("# T\n\n**Avoid:**\n\n```js\na\n```\n")[2]
+        self.assertIn('<div class="where no"><span><strong>Avoid</strong></span></div>', html)
+        self.assertEqual(run(C, self.page, self.text, "--no-measure")[0], 0)
+
+    def test_a_hint_whose_code_holds_stars_still_has_a_first_sentence(self):
+        html = self.render("# T\n\n`a.py:1`\n\n```python\nx = 2 ** n\n```\n\n1. `2 ** n` doubles. It never stops.\n")[2]
+        self.assertIn('doubles.<span class="rest"> It never stops.</span>', html)
+
+    @unittest.skipUnless(HAS_BROWSER, "playwright is not installed")
+    def test_the_piece_a_hint_is_about_is_never_cut_off(self):
+        from playwright.sync_api import sync_playwright
+        self.render("# T\n\n`a.py:1`\n\n```python\ncall(" + "argument, " * 20 + "last=1)\n```\n\n1. `last=1` ends it.\n")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            for width in (360, 800, 1400):
+                page = browser.new_page(viewport={"width": width, "height": 800})
+                page.goto(self.page.resolve().as_uri())
+                hit, box = page.evaluate("['.hit', 'main pre'].map(s => document.querySelector(s).getBoundingClientRect().right)")
+                self.assertLessEqual(hit, box, width)
+            browser.close()
+
     def test_two_labelled_blocks_are_a_pair_and_a_sentence_between_parts_them(self):
         pair = "# T\n\nBefore:\n\n```js\na\n```\n\nAfter:\n\n```js\nb\n```\n"
         self.assertIn('class="pair"', self.render(pair)[2])
@@ -150,7 +205,7 @@ class Cards(Folder):
     def test_a_place_at_the_end_of_the_sentence_above_numbers_the_lines(self):
         html = self.render("# T\n\nIt then looks at the clock ([`src/a.py:20-21`](https://x.y/a.py)):\n\n```python\n        a = 1\n        b = 2\n```\n")[2]
         self.assertIn('data-n="21"', html)
-        self.assertNotIn('class="where"', html)
+        self.assertNotIn('<div class="where', html)
         self.assertIn('--i:0">a = ', html)       # the indent both lines share is not shown
         code, out, html = self.render("# T\n\nThe one line that decides this stands in `src/a.py:20-29`:\n\n```python\na = 1\n```\n")
         self.assertNotIn("data-n=", html)

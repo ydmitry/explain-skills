@@ -1,61 +1,71 @@
-  /* code cards: a head that says where the code is from, numbered lines, each hint right under its line */
+  /* code cards. One rule for all of them, the one a skimming eye reads a text by: the piece a hint is about and the
+     hint's first sentence stand out, and all the rest of the code steps back without becoming hard to read. */
   pre > code { display: grid; min-width: max-content; }
   .l { display: flex; min-height: 1.55em; }
   .l .t { white-space: pre; flex: 1 0 auto; }
   .l .g { flex: none; user-select: none; }
-  .l .g::after { content: attr(data-n); }
-  .numbered .g, .hinted .g { position: sticky; left: 0; z-index: 1; display: flex; align-items: center; justify-content: flex-end;
-         gap: 6px; padding: 0 12px 0 10px; background: var(--surface); color: var(--text-dim); font-size: .86em; }
-  .numbered .g { min-width: calc(4ch + 22px); }
-  .hinted .g { min-width: 48px; }
-  .numbered.hinted .g { min-width: calc(4ch + 50px); }
-  .g[data-h]::before, .note::before { content: attr(data-h); box-sizing: border-box; min-width: 20px; height: 20px;
-         padding: 0 5px; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font: 700 12px/20px var(--font-body); text-align: center; }
-  .numbered .g[data-h] { justify-content: space-between; }
+  .l .g::after { content: attr(data-n); font-size: .86em; }
+  /* --g is the width of the gutter in ems of the block; a hint starts where the code starts */
+  pre { --note: 1.07; }
+  .numbered { --g: 3.6; }
+  .hinted:not(.numbered) { --g: 1.15; }
+  .numbered .g, .hinted .g { position: sticky; left: 0; z-index: 1; box-sizing: border-box; min-width: calc(var(--g) * 1em);
+         padding: 0 1em 0 .6em; text-align: right; background: var(--surface); color: var(--text-dim); }
+  pre.hinted:not(.numbered) .g { padding: 0; }
+  /* no colours of the language: a keyword is not what the reader came for. A comment steps back */
   pre .c { color: var(--text-dim); font-style: italic; }
-  pre .s { color: var(--ok-ink); }
-  pre .n { color: var(--warn-ink); }
-  pre .k { color: var(--accent); }
-  pre .hit { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
-  .l.on, .l.on .g { background: var(--info-zone); }
-  .l.on .g { color: var(--text); }
+  /* in a block with hints, the lines that carry none step back */
+  .hinted .t, .hinted .t .c { color: var(--text-dim); }
+  .hinted .l.on .t { color: var(--text); }
+  pre .hit { color: var(--text); font-weight: 650; background: color-mix(in srgb, var(--accent) 15%, transparent); }
   .l.gap { color: var(--text-dim); }
-  .diff .add, .diff .add .g { background: var(--ok-zone); }
-  .diff .del, .diff .del .g { background: var(--error-zone); }
-  .diff .add .g { box-shadow: inset 3px 0 0 var(--ok); }
-  .diff .del .g { box-shadow: inset 3px 0 0 var(--error); }
+  /* a diff: the tint says which lines, the stronger tint which words */
+  .diff .t { color: var(--text-dim); }
+  .diff .add .t, .diff .del .t { color: var(--text); }
+  .diff .add, .diff .add .g { background: color-mix(in srgb, var(--ok) 7%, var(--surface)); }
+  .diff .del, .diff .del .g { background: color-mix(in srgb, var(--error) 6%, var(--surface)); }
+  .diff .add .new { background: color-mix(in srgb, var(--ok) 26%, transparent); }
+  .diff .del .new { background: color-mix(in srgb, var(--error) 20%, transparent); }
+  .diff .l .hit.new { background: color-mix(in srgb, var(--accent) 15%, transparent); }
   .diff:not(.numbered):not(.hinted) .g { width: 14px; }
-  .diff .meta { color: var(--text-dim); }
-  .console .cmd { font-weight: 650; }
+  .diff .at > span { display: none; }
+  .diff .at::before { content: "⋯"; }
+  .console .cmd .t { color: var(--text); }
   .console .cmd:not(:first-child) { margin-top: .6em; }
-  .console .out { color: var(--text-dim); }
+  .console .out .t { color: var(--text-dim); }
 
   .card { margin: 0 0 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
   .card pre { margin: 0; border: 0; border-radius: 0; padding: 10px 0; background: none; }
   .card .l .t { padding: 0 16px 0 0; }
   .card pre:not(.numbered):not(.hinted):not(.diff) .t { padding-left: 16px; }
-  .where { display: flex; justify-content: space-between; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--border);
-           font-size: 14px; font-weight: 600; line-height: 1.45; }
+  .where { display: flex; justify-content: space-between; gap: 12px; padding: 9px 16px 0; font-size: 13px; line-height: 1.45; color: var(--text-dim); }
   .where > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-  main .where code { background: none; border: 0; padding: 0; font-size: .93em; }
-  .delta { flex: none; font-family: var(--font-mono); font-size: 13px; }
+  main .where code { background: none; border: 0; padding: 0; font-size: .96em; }
+  main .where a, main .where a code { text-decoration-color: var(--border); }
+  .where.no, .where.yes { color: var(--text); font-weight: 600; }
+  .where.no > span::before { content: "✗ "; color: var(--error-ink); }
+  .where.yes > span::before { content: "✓ "; color: var(--ok-ink); }
+  .delta { flex: none; font-family: var(--font-mono); }
   .delta::before { content: attr(data-add) " "; color: var(--ok-ink); }
   .delta::after { content: attr(data-del); color: var(--error-ink); }
   .pair { display: grid; gap: 14px; margin: 0 0 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--w) * 1ch + 36px)), 1fr)); font: 14px/1.55 var(--font-mono); }
   .pair .card { margin: 0; font-family: var(--font-body); min-width: 0; }
 
-  .noted .note { position: sticky; left: 0; box-sizing: border-box; width: 100cqw; white-space: normal; padding: 6px 16px 8px 44px;
-         font: 1.07em/1.5 var(--font-body); background: var(--bg); border-block: 1px solid var(--border); color: var(--text); }
-  .noted .note::before { position: absolute; left: 12px; top: 8px; }
+  /* a hint reads as a note set under its line: a rule at its left, no box, no number. Its first sentence is dark, the rest steps back */
   .noted pre { container-type: inline-size; }
-  .noted .note > code:first-child { overflow-wrap: anywhere; }
+  .noted .note { position: sticky; left: 0; box-sizing: border-box; width: 100cqw; white-space: normal;
+         padding: 1px 16px 0 calc(var(--g) / var(--note) * 1em); margin: 1px 0 9px; font: calc(var(--note) * 1em)/1.45 var(--font-body); color: var(--text); }
+  .noted .note::before { content: ""; position: absolute; left: calc((var(--g) / var(--note) - .62) * 1em); top: 3px; bottom: 1px; width: 2px;
+         border-radius: 1px; background: color-mix(in srgb, var(--accent) 55%, transparent); }
+  .noted .note:last-child { margin-bottom: 0; }
+  .noted .note .rest { color: var(--text-dim); }
+  .noted .note code { background: none; border: 0; padding: 0; font-size: .9em; overflow-wrap: anywhere; }
+  /* a line with a hint wraps, so that the piece the hint is about is on screen; the others scroll */
+  .noted .l.on { width: 100cqw; }
+  .noted .l.on .t { flex: 1 1 0; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere;
+                    padding-left: calc((var(--i) + 2) * 1ch); text-indent: calc((var(--i) + 2) * -1ch); }
   @media (max-width: 600px) {
     .card pre, .pair { font-size: 13px; }
-    .numbered .g, .hinted .g { gap: 4px; padding: 0 8px 0 6px; }
-    .numbered .g { min-width: calc(3ch + 14px); }
-    .numbered.hinted .g { min-width: calc(3ch + 38px); }
-    /* on a phone a line with a hint wraps, so that the piece the hint is about is on screen; the others scroll */
-    .noted .l.on { width: 100cqw; }
-    .noted .l.on .t { flex: 1 1 0; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere;
-                      padding-left: calc((var(--i) + 2) * 1ch); text-indent: calc((var(--i) + 2) * -1ch); }
+    .numbered { --g: 3; }
+    .numbered .g, .hinted .g { padding: 0 .7em 0 .3em; }
   }

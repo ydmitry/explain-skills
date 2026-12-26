@@ -42,9 +42,7 @@
 {{code}}
   /* on a slide the head, the hints and their numbers grow with the slide's own type */
   .where { font-size: .8em; }
-  .noted .note { font-size: .95em; padding-left: 2.6em; }
-  .g[data-h]::before, .note::before { min-width: 1.6em; height: 1.6em; border-radius: .8em; font-size: .72em; line-height: 1.6em; padding: 0 .4em; }
-  .noted .note::before { left: 14px; top: .9em; }
+  pre { --note: .95; }
   blockquote { padding-left: .8em; border-left: .18em solid var(--info-line); color: var(--text-dim); }
   blockquote > * { margin: 0; }
   hr { border: 0; border-top: 1px solid var(--border); width: 100%; }

@@ -8,13 +8,16 @@ The text stays plain Markdown. What makes a card more than a box:
                With no label, a path with lines at the end of the sentence above (... in `src/a.py:12-20`:) numbers them too.
   hints        a numbered list right below the block, each item opening with a piece of code copied from the line it is
                about: 1. `retries = 3` caps the attempts. The piece must stand on one line of the block, else it is refused.
-               The page shows each hint right under its line.
-  ```diff      lines that start with + or - are tinted and counted; an @@ line numbers them.
+               The page shows each hint right under its line, and wraps that line so that the piece is never cut off.
+  ```diff      lines that start with + or - are tinted and counted; an @@ line numbers them. Where a line was replaced by
+               one like it, the words that differ stand out.
   ```console   lines that start with "$ " are what was typed, the rest is what came back.
-  a pair       two labelled blocks, one right after the other, stand side by side where both fit.
+  a pair       two labelled blocks, one right after the other, stand side by side where both fit. A label that opens with
+               Avoid or Prefer (or a word of VERDICT) gets a cross or a check.
 
 The indent that all lines of a block share is not shown. A line that is only dots (..., # ..., // ...) marks code left out. It has no number.
 """
+import difflib
 import html
 import re
 
@@ -24,38 +27,22 @@ LINES = re.compile(r"(?::|#L|\blines?\s+)(\d+(?:\s*(?:-|–|to)\s*L?\d+)?(?:,\s*
 GAP = re.compile(r"\s*(?:#|//|--|/\*|<!--)?\s*(?:\.\.\.|…|⋯)\s*(?:\*/|-->)?\s*$")
 LONG = 40               # a block of more lines is warned of
 LABEL_WORDS = 4         # a label holds at most this many words beside its path and its lines
+PATH_WORDS = 6          # and this many when it opens with a path and ends with a colon
+ALIKE = 0.5             # two lines of a diff at least this alike are one line changed, and their words are compared
+VERDICT = {"avoid": "no", "wrong": "no", "bad": "no", "don": "no", "prefer": "yes", "right": "yes", "good": "yes", "do": "yes"}
 
 LANGS = {"py": "python", "python3": "python", "js": "js", "javascript": "js", "mjs": "js", "cjs": "js", "jsx": "js", "ts": "js",
          "typescript": "js", "tsx": "js", "vue": "js", "sh": "sh", "bash": "sh", "zsh": "sh", "shell": "sh", "yml": "yaml",
          "rb": "ruby", "rs": "rust", "golang": "go", "kt": "java", "kotlin": "java", "cs": "java", "csharp": "java", "swift": "java",
          "c": "java", "cpp": "java", "h": "java", "jsonc": "json", "json5": "json", "toml": "yaml", "ini": "yaml", "scss": "css"}
-WORDS = {
-    "python": "and as assert async await break class continue def del elif else except finally for from global if import in is "
-              "lambda nonlocal not or pass raise return try while with yield match case None True False self",
-    "js": "async await break case catch class const continue default delete do else enum export extends finally for from function if "
-          "implements import in instanceof interface let new null of private public readonly return static super switch this throw try "
-          "type typeof undefined var void while yield true false",
-    "sh": "if then else elif fi for while until do done case esac in function return exit local export set shift trap",
-    "sql": "select from where group order by having join left right inner outer full on as and or not in is null insert into values "
-           "update set delete create table index view with union all distinct limit offset case when then else end desc asc count sum",
-    "go": "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return "
-          "select struct switch type var nil true false",
-    "rust": "as async await break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref "
-            "return self Self static struct super trait true type unsafe use where while",
-    "java": "abstract boolean break case catch class const continue data default do double else enum extends final finally float for fun "
-            "func guard if implements import in int interface internal let long new null override package private protected public return "
-            "sealed static string struct super suspend switch this throw throws try using val var void when while true false nil",
-    "ruby": "begin break case class def do else elsif end ensure false for if in module next nil not or and redo rescue retry return self "
-            "super then true unless until when while yield require",
-    "yaml": "true false null yes no", "json": "true false null", "css": "",
-}
 HASH = {"python", "sh", "ruby", "yaml"}
 SLASH = {"js", "go", "rust", "java", "css", "json"}
 
 
 def lexer(lang: str):
+    """What finds the comments of a language, and its strings, since a # or a // inside a string begins no comment."""
     lang = LANGS.get(lang, lang)
-    if lang not in WORDS:
+    if lang not in HASH | SLASH | {"sql"}:
         return None
     parts = []
     if lang == "python":
@@ -67,16 +54,13 @@ def lexer(lang: str):
     if lang == "sql":
         parts.append(r"(?P<c3>--[^\n]*)")
     parts.append(r"(?P<s>\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'" + (r"|`(?:\\.|[^`\\])*`" if lang in ("js", "go") else "") + ")")
-    parts.append(r"(?P<n>(?<![\w.])\d[\w.]*)")
-    if WORDS[lang]:
-        parts.append(r"(?P<k>(?<![\w$.-])(?:" + "|".join(WORDS[lang].split()) + r")(?![\w-]))")
-    return re.compile("|".join(parts), re.I if lang == "sql" else 0)
+    return re.compile("|".join(parts))
 
 
 def paint(code: str, lang: str) -> list:
-    """The spans to colour in `code`: (start, end, c | s | n | k)."""
+    """The comments in `code`, which step back on the page: (start, end, "c"). Nothing else of a language is coloured."""
     lex = lexer(lang)
-    return [(m.start(), m.end(), m.lastgroup[0]) for m in lex.finditer(code)] if lex else []
+    return [(m.start(), m.end(), "c") for m in lex.finditer(code) if m.lastgroup[0] == "c"] if lex else []
 
 
 def label_of(line: str):
@@ -93,7 +77,8 @@ def label_of(line: str):
     if path:
         rest = rest[:path.start()] + " " + rest[path.end():]
     words = re.findall(r"[^\W_]+", rest)
-    if len(words) > LABEL_WORDS or not (path or bare.rstrip().endswith(":")) or re.search(r"[.!?]\s", rest):
+    most = PATH_WORDS if path and not bare[:path.start()].strip() and bare.rstrip().endswith(":") else LABEL_WORDS
+    if len(words) > most or not (path or bare.rstrip().endswith(":")) or re.search(r"[.!?]\s", rest):
         return None
     spans = []
     if rows and path:
@@ -169,9 +154,10 @@ def numbers(body: list, label, kind: str):
     return none, ""
 
 
-def tie(items: list, body: list):
+def tie(items: list, body: list, diff=False):
     """Where each hint lands: ([(line index, start, end)], None), (None, None) for an ordinary list, or (None, what is wrong).
-    `items` are the first lines of a numbered list below the block."""
+    `items` are the first lines of a numbered list below the block. In a `diff`, a piece that was added on several lines is
+    one change made several times: the hint goes to the first of them after the hint before it."""
     pieces = [m.group(2) if (m := SPAN.match(i)) else None for i in items]
     found = [[(k, l.find(p)) for k, l in enumerate(body) if p in l] if p else [] for p in pieces]
     if not any(found):
@@ -183,6 +169,8 @@ def tie(items: list, body: list):
                           "hint with code copied from its line, or put a sentence between the code and an ordinary list")
         if not at:
             return None, f"hint {n} opens with `{piece}`, and no line of the code holds that. Copy the piece letter for letter"
+        if diff and len(at) > 1:
+            at = [x for x in at if body[x[0]].startswith("+") and x[0] > after][:1] or at
         if len(at) > 1:
             whole = [x for x in at if body[x[0]].strip().lstrip("+-$ ") == piece.strip()]
             later = [x for x in whole if x[0] > after]
@@ -196,15 +184,48 @@ def tie(items: list, body: list):
     return out, None
 
 
-def line_html(text: str, base: int, spans: list, hits: list) -> str:
-    """One line of code with its colours and the pieces that hints point at. `spans` are places in the whole block."""
+def changed(body: list) -> dict:
+    """{line index: [(start, end)]}: in a diff, what differs between a line taken out and the line that took its place."""
+    out, i = {}, 0
+    while i < len(body):
+        a = i
+        while i < len(body) and body[i].startswith("-") and not body[i].startswith("--- "):
+            i += 1
+        b = i
+        while i < len(body) and body[i].startswith("+") and not body[i].startswith("+++ "):
+            i += 1
+        if b - a and b - a == i - b:
+            for old, new in zip(range(a, b), range(b, i)):
+                words = [re.findall(r"\w+|\s+|[=!<>+*/%&|^-]+|[^\w\s]", body[k][1:]) for k in (old, new)]
+                same = difflib.SequenceMatcher(None, *words, autojunk=False)
+                if same.ratio() < ALIKE:
+                    continue
+                for tag, a1, a2, b1, b2 in same.get_opcodes():
+                    for k, w, x, y in ((old, words[0], a1, a2), (new, words[1], b1, b2)):
+                        if tag != "equal" and "".join(w[x:y]).strip():
+                            start = 1 + len("".join(w[:x]))
+                            out.setdefault(k, []).append((start, start + len("".join(w[x:y]))))
+        i = max(i, a + 1)
+    return out
+
+
+def verdict(label) -> str:
+    """" yes" or " no" for the head of a card whose label judges its code (Prefer:, Avoid:), else ""."""
+    said = VERDICT.get(label["words"][0].lower()) if label["words"] and not label["ext"] else None
+    return f" {said}" if said else ""
+
+
+def line_html(text: str, base: int, spans: list, hits: list, news=()) -> str:
+    """One line of code with its comments, the pieces that hints point at and, in a diff, the words that changed (`news`).
+    `spans` are places in the whole block."""
     cuts = {0, len(text)}
     near = [(max(a - base, 0), min(b - base, len(text)), c) for a, b, c in spans if a - base < len(text) and b - base > 0]
-    for a, b, *_ in near + hits:
+    for a, b, *_ in near + hits + list(news):
         cuts |= {a, b}
     cuts, out = sorted(cuts), []
     for a, b in zip(cuts, cuts[1:]):
         cls = [c for x, y, c in near if x <= a and b <= y][:1] + ["hit" for x, y in hits if x <= a and b <= y][:1]
+        cls += ["new" for x, y in news if x <= a and b <= y][:1]
         piece = html.escape(text[a:b], quote=False)
         out.append(f'<span class="{" ".join(cls)}">{piece}</span>' if cls else piece)
     return "".join(out)
@@ -225,6 +246,7 @@ def block(body: list, lang: str, label, ties: list, notes: list):
             at += len(line) + 1
     else:
         spans = []
+    news = changed(body) if kind == "diff" else {}
     out, at = [], 0
     for i, line in enumerate(body):
         cls = ["l"]
@@ -239,8 +261,9 @@ def block(body: list, lang: str, label, ties: list, notes: list):
         if here:
             cls.append("on")
         gutter = f' data-n="{nums[i]}"' if nums[i] is not None else ""
-        gutter += f' data-h="{",".join(map(str, here))}"' if here else ""
-        shown = line_html(line, at, spans, [(t[1], t[2]) for t in ties if t[0] == i])
+        shown = line_html(line, at, spans, [(t[1], t[2]) for t in ties if t[0] == i], news.get(i, ()))
+        if kind == "diff" and nums[i] is None:
+            shown = re.sub(r"^(@@+ .*? @@+)", r'<span class="at"><span>\1</span></span>', shown)
         indent = len(line) - len(line.lstrip())
         out.append(f'<span class="{" ".join(cls)}"><span class="g"{gutter}></span><span class="t" style="--i:{indent}">{shown}</span></span>')
         out += [f'<div class="note" data-h="{n}">{notes[n - 1]}</div>' for n in here]
