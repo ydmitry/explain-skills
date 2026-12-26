@@ -22,13 +22,27 @@ MIN_SAME_HEAD = 3  # and at least this many of them
 ABBREV = r"(?i)\b(?:e\.g|i\.e|etc|vs|approx|incl|cf|ca|fig)\.$"
 
 
+def code_lines(lines: list) -> list:
+    """For each line, whether it belongs to a code block, its fences included. A block ends at a fence of the
+    same sign that is at least as long as the one it began with, so a longer fence can hold a shorter one."""
+    out, fence = [], ""
+    for line in lines:
+        if fence:
+            out.append(True)
+            if re.fullmatch(rf"\s*{fence}{fence[0]}*\s*", line):
+                fence = ""
+        else:
+            opens = re.match(r"\s*(```+(?=[^`]*$)|~~~+)", line)
+            fence = opens.group(1) if opens else ""
+            out.append(bool(opens))
+    return out
+
+
 def split_sections(text: str) -> list:
     """The text cut at its headings. A line that starts with # inside a code fence is not a heading."""
-    parts, fenced = [[]], False
-    for line in text.split("\n"):
-        if line.lstrip().startswith("```"):
-            fenced = not fenced
-        elif not fenced and re.match(r"#{1,6} ", line):
+    parts, lines = [[]], text.split("\n")
+    for line, code in zip(lines, code_lines(lines)):
+        if not code and re.match(r"#{1,6} ", line):
             parts.append([])
         parts[-1].append(line)
     return ["\n".join(p) for p in parts if "".join(p).strip()]
@@ -61,6 +75,11 @@ def same_opening(headings: list):
     return n, len(firsts), next(w for w in firsts if w.lower() == word)
 
 
+def outside_code(lines: list) -> list:
+    """The lines a reader reads as prose: a code block is looked at, not read, so it is no part of a section's length."""
+    return [line for line, code in zip(lines, code_lines(lines)) if not code]
+
+
 def plural(n: int, one: str, many: str = "") -> str:
     return f"{n:,} {one if n == 1 else many or one + 's'}"
 
@@ -85,7 +104,7 @@ def main() -> int:
         body = lines[1:] if lines[0].startswith("#") else lines
         name = head.lstrip("# ")[:50]
         skim.append("\n" + head)
-        words = len(" ".join(body).split())
+        words = len(" ".join(outside_code(body)).split())
         total += words
         bold = " ".join(re.findall(r"\*\*(.+?)\*\*", " ".join(body)))
         # a label that opens a paragraph or a list item is not emphasis: leave it out of the bold share
@@ -96,12 +115,8 @@ def main() -> int:
             problems.append(f"{name}: nothing in bold; mark the one thing that matters most here")
         if words > 40 and len(emphasis.split()) / words > MAX_BOLD:
             problems.append(f"{name}: {100 * len(emphasis.split()) // words}% of the section is bold beyond its labels; keep one key point")
-        run, fenced = [], False
-        for line in body + [""]:
-            fence = line.lstrip().startswith("```")
-            if fence:
-                fenced = not fenced
-            code = fence or fenced  # a fence line or a line inside a code block is not prose
+        run = []
+        for line, code in zip(body + [""], code_lines(body) + [False]):
             if not code and re.match(r"\s*([-*]|\d+\.) ", line):
                 run.append(line.strip())
                 continue

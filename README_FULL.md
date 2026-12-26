@@ -130,6 +130,8 @@ The page adds a list of its sections and two switches. One follows a light or a 
 
 **A text with many links stays readable.** Links take the colour of the text with a soft underline, so a paragraph with several of them does not turn blue. A line that is mostly links, such as a list of sources, becomes a row of chips that a thumb can hit, and a bare web address keeps to one line.
 
+**Code is shown as a card with hints.** You write plain Markdown: the path on a line above the block, and below it a numbered list whose items each open with a piece of the code. The page puts the path at the head, numbers the lines, and sets each hint in a bubble right under its line, with the tip on the piece of code it is about. It skims like the text: the piece a hint is about and the hint's first sentence are dark, and the rest of the code steps back. Only a line with a hint has the colours of its language, so a colour says where to look. A hint that fits no line stops the page. `references/code.md` has a form for each question a reader asks of code: how it works, what changed, which way is better, what a command printed, how a call gets through the files, what a test proves.
+
 `scripts/page_check.py` confirms that the page is the render of the text as it is now and that its words are the text's words. With `playwright` it also confirms that nothing is wider than a phone's screen.
 
 ## explain-well
@@ -258,7 +260,8 @@ The limits: one model as reader and judge, 12 write-ups of four synthetic sessio
 | Claude runs the form check when it can | In 12 of 12 runs; listed problems went from 7.9 to 0. | the same script, an older skill text |
 | A count of statements with no source is stable | No: two readings of one text differed as much as planted sentences moved it. This is why "no source" does not block. | an earlier prompt |
 | `keep-sources` | Not measured here. | |
-| `draw-figures`, `render-page` | Not measured. Their scripts have tests, and each was tried once by its author on one text. | |
+| `render-page`: code with hints | On seven tasks about real code, two sessions each, all 35 blocks of source code of five lines or more had hints or were a diff, a command or a pair, against none of 5 on the version before. 263 of 269 numbered lines were letter for letter the lines the label named. A model reader called 1 of 103 hints false and could not settle 10. On a phone every hint stood on one screen with its line, against 10 of 32 before. No person was timed. | Sonnet writes, Opus reads, 2026-12-26 |
+| `draw-figures`, the rest of `render-page` | Not measured. Their scripts have tests, and each was tried once by its author on one text. | |
 | `slide-writing`: each slide continues the one before | On eight texts, three decks each, a model reader called 14 of 73 boundaries between key slides a new start, against 27 of 72 before the rule, and picked the new key slides in 41 of 48 blind pairs. 12 of 187 titles said something the text does not, against 8 of 171. The wording without the warning: 22 of 71 new starts, 4 of 196 such titles. No person read a card. | Haiku writes, Sonnet reads, 2026-11-30 |
 | `slide-writing`, `render-presentation`, `present-well` | Not compared with no skill. On eight tasks a small model finished 14 of 16 runs with every check clean; the failing task passed 3 of 3 after one line was added. Nothing shows that the slides help an audience. | Haiku, 2026-11-29 |
 

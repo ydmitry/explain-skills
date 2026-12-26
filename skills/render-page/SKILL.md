@@ -35,7 +35,9 @@ When the renderer prints `ERROR line N`, it wrote no page. Fix that line of the 
 | links in the colour of the text, with a soft underline that turns to the accent under a finger or a mouse | the text's links |
 | a row of chips for a line that is mostly links, such as a list of sources: three links or more that hold half its words | the same links; the commas between them are hidden |
 | a bare web address on one line, cut with dots where the line ends | the address in angle brackets |
+| code as a card: its path at the head, numbered lines, each hint in a bubble under its line whose tip touches the code it is about, the lines with a hint coloured by language and the others plain and dimmed, a diff tinted with the changed words marked, a command apart from its output | a label above the block, a numbered list below it, `diff` and `console` blocks: `references/code.md` |
 | a list of the sections | the `## ` headings |
+| in a walk through code, a list of its stops before the first, and at each stop its number out of all (2/5) | three or more headings of one level numbered `1.`, `2.`, `3.`, most of them with code |
 | a switch named Skim | dims everything but headings, bold text and first sentences |
 | a switch for a light or a dark screen | follows the system until the reader picks |
 
@@ -45,7 +47,11 @@ When the renderer prints `ERROR line N`, it wrote no page. Fix that line of the 
 
 Headings, paragraphs, bold, italic, struck text, code, links, lists that nest, tables, fenced code, quotes, rules and local pictures.
 
-**What it cannot show it refuses, with the line:** raw HTML, a footnote, a picture from the web, an indented code block. It never drops a line silently.
+**What it cannot show it refuses, with the line:** raw HTML, a footnote, a picture from the web, an indented code block, a hint that fits no line of its code. It never drops a line silently.
+
+## Code
+
+**Read `references/code.md` before a text that shows code is written:** it has a form for each thing a reader asks of code (how it works, what changed, which way is better, what a command printed, how a call gets through the files) with an example of each. A block in no form is shown as a plain box.
 
 ## What a clean check shows
 

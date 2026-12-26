@@ -1,0 +1,90 @@
+  /* code cards. One rule for all of them, the one a skimming eye reads a text by: the piece a hint is about and the
+     hint's first sentence stand out, and all the rest of the code steps back without becoming hard to read. */
+  pre > code { display: grid; min-width: max-content; }
+  .l { display: flex; min-height: 1.55em; }
+  .l .t { white-space: pre; flex: 1 0 auto; }
+  .l .g { flex: none; user-select: none; }
+  .l .g::after { content: attr(data-n); font-size: .86em; }
+  /* --g is the width of the gutter in ems of the block; a hint starts where the code starts */
+  pre { --note: 1.07; }
+  .numbered { --g: 3.6; }
+  .hinted:not(.numbered) { --g: 1.15; }
+  .numbered .g, .hinted .g { position: sticky; left: 0; z-index: 1; box-sizing: border-box; min-width: calc(var(--g) * 1em);
+         padding: 0 1em 0 .6em; text-align: right; background: var(--surface); color: var(--text-dim); }
+  pre.hinted:not(.numbered) .g { padding: 0; }
+  /* the colours of the language stand only in a line that a hint is about, so a colour says: look here. A comment steps back */
+  pre .c { color: var(--text-dim); font-style: italic; }
+  /* in a block with hints, the lines that carry none step back */
+  .hinted .t, .hinted .t .c { color: var(--text-dim); }
+  .hinted .l.on .t { color: var(--text); }
+  .l .t :is(.k, .f, .s, .n) { color: color-mix(in srgb, var(--hue) 78%, var(--text)); }
+  .l .t .k { --hue: var(--accent); }
+  .l .t .f { --hue: var(--warn); }
+  .l .t :is(.s, .n) { --hue: var(--ok); }
+  pre .hit, .hinted .t .hit .c { color: var(--text); font-weight: 650; }
+  .l.gap { color: var(--text-dim); }
+  /* a diff: the tint says which lines, the stronger tint which words */
+  .diff .t { color: var(--text-dim); }
+  .diff .add .t, .diff .del .t { color: var(--text); }
+  .diff .add, .diff .add .g { background: color-mix(in srgb, var(--ok) 7%, var(--surface)); }
+  .diff .del, .diff .del .g { background: color-mix(in srgb, var(--error) 6%, var(--surface)); }
+  .diff .add .new { background: color-mix(in srgb, var(--ok) 26%, transparent); }
+  .diff .del .new { background: color-mix(in srgb, var(--error) 20%, transparent); }
+  .diff:not(.numbered):not(.hinted) .g { width: 14px; }
+  .diff .at > span { display: none; }
+  .diff .at::before { content: "⋯"; }
+  .console .cmd .t { color: var(--text); }
+  .console .cmd:not(:first-child) { margin-top: .6em; }
+  .console .out .t { color: var(--text-dim); }
+
+  .card { margin: 0 0 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
+  .card pre { margin: 0; border: 0; border-radius: 0; padding: 10px 0; background: none; }
+  .card .l .t { padding: 0 16px 0 0; }
+  .card pre:not(.numbered):not(.hinted):not(.diff) .t { padding-left: 16px; }
+  .where { display: flex; justify-content: space-between; gap: 12px; padding: 9px 16px 0; font-size: 13px; line-height: 1.45; color: var(--text-dim); }
+  .where > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  main .where code { background: none; border: 0; padding: 0; font-size: .96em; }
+  main .where a, main .where a code { text-decoration-color: var(--border); }
+  .where.no, .where.yes { color: var(--text); font-weight: 600; }
+  .where.no > span::before { content: "✗ "; color: var(--error-ink); }
+  .where.yes > span::before { content: "✓ "; color: var(--ok-ink); }
+  .delta { flex: none; font-family: var(--font-mono); }
+  .delta::before { content: attr(data-add) " "; color: var(--ok-ink); }
+  .delta::after { content: attr(data-del); color: var(--error-ink); }
+  .pair { display: grid; gap: 14px; margin: 0 0 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--w) * 1ch + 36px)), 1fr)); font: 14px/1.55 var(--font-mono); }
+  .pair .card { margin: 0; font-family: var(--font-body); min-width: 0; }
+
+  /* a hint is a bubble under its line, and its tip touches the piece it is about (code.js finds the place; --at is where the
+     piece starts, in characters, for a page without scripts). Its first sentence is dark, the rest steps back */
+  .noted pre { container-type: inline-size; }
+  .noted .note { --left: calc(var(--g) / var(--note) * 1em - 1px); position: sticky; left: calc(var(--left) + var(--shift, 0px)); box-sizing: border-box; width: fit-content;
+         max-width: calc(100cqw - var(--left) - 14px); margin: 7px 0 11px calc(var(--left) + var(--shift, 0px)); padding: 7px 12px; white-space: normal;
+         font: calc(var(--note) * 1em)/1.45 var(--font-body); color: var(--text); background: var(--bg); border: 1px solid var(--muted-line); border-radius: 9px; }
+  .noted .note::before { content: ""; position: absolute; top: -6px; left: var(--tip, calc((var(--at) * .6 + .6) / var(--note) * 1em)); width: 10px; height: 10px;
+         background: var(--bg); border: solid var(--muted-line); border-width: 1px 0 0 1px; transform: rotate(45deg); }
+  .noted .note.far::before, .noted .note + .note::before { display: none; }
+  .noted .note + .note { margin-top: -5px; }
+  .noted .note:last-child { margin-bottom: 4px; }
+  .noted .note .rest { color: var(--text-dim); }
+  .noted .note code { background: none; border: 0; padding: 0; font-size: .9em; overflow-wrap: anywhere; }
+  /* a line with a hint wraps, so that the piece the hint is about is on screen, unless one row shows it (.one); the others scroll */
+  .noted .l.on { width: 100cqw; }
+  .noted .l.on .t { flex: 1 1 0; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere;
+                    padding-left: calc((var(--i) + 2) * 1ch); text-indent: calc((var(--i) + 2) * -1ch); }
+  .noted .l.on.one { width: auto; }
+  .noted .l.on.one .t { flex: 1 0 auto; white-space: pre; overflow-wrap: normal; padding-left: 0; text-indent: 0; }
+  @media (max-width: 600px) {
+    .card pre, .pair { font-size: 13px; }
+    .numbered { --g: 3; }
+    .numbered .g, .hinted .g { padding: 0 .7em 0 .3em; }
+  }
+
+  /* a walk: its stops listed once, and the number of each stop says of how many */
+  .stops { margin: 32px 0 16px; font-size: 15px; line-height: 1.45; }
+  .stops ol { margin: 0; }
+  .stops li { margin: 0 0 4px; color: var(--text-dim); }
+  main .stops a { text-decoration: none; }
+  main .stops a:hover, main .stops a:focus-visible { text-decoration: underline; }
+  main .stops code { background: none; border: 0; padding: 0; text-decoration: none; }
+  .nth::after { content: attr(data-of); color: var(--text-dim); font-weight: 400; }
+  .dot { display: none; }

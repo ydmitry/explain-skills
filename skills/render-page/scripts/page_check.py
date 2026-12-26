@@ -17,6 +17,9 @@ measured. Exit 0 when there is no problem.
   small-text      (measured) at a width of 360 a label of a figure is drawn under 9.5 pixels.
   console         (measured) the page's script reported an error.
 
+A warning is no problem and is counted apart: code (a label names other lines than its block shows, hints are not in
+the order of their lines, or a block is longer than 40 lines) and figure-cut-off (measured: a figure does not show whole on a phone).
+
 The measured checks need the playwright package; without it they do not run and the output says so.
 --no-measure skips them.
 """
@@ -47,6 +50,7 @@ class Seen(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.stack, self.hidden, self.words, self.figures, self.net = [], 0, [], 0, []
+        self.code, self.notes = None, []    # inside a code block: its text, and [number, words] of each hint shown in it
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -57,6 +61,11 @@ class Seen(HTMLParser):
                 self.net.append(f"<{tag} {key}={a[key][:60]}>")
         if tag in self.VOID:
             return
+        if tag == "pre" and self.code is None:
+            self.code, self.notes = "", []
+        if self.code is not None and a.get("class") == "note":
+            self.notes.append([int(a["data-h"]), []])
+            tag = "note"
         hide = tag in ("script", "style", "svg", "title", "head") or "data-chrome" in a
         self.stack.append((tag, hide))
         self.hidden += hide
@@ -69,28 +78,47 @@ class Seen(HTMLParser):
             self.handle_starttag(tag, attrs)
 
     def handle_endtag(self, tag):
+        if tag == "div" and any(t == "note" for t, _ in self.stack) and [t for t, _ in self.stack if t in ("note", "div")][-1] == "note":
+            tag = "note"
+        if tag == "pre" and self.code is not None and not self.in_note():
+            # the text holds a block and then its hints; the page shows each hint under its line
+            self.words += words(self.code) + [w for _, note in sorted(self.notes, key=lambda n: n[0]) for w in note]
+            self.code = None
         while self.stack:
             t, hide = self.stack.pop()
             self.hidden -= hide
             if t == tag:
                 break
 
+    def in_note(self) -> bool:
+        return any(t == "note" for t, _ in self.stack)
+
     def handle_data(self, data):
-        if not self.hidden:
+        if self.hidden:
+            return
+        if self.code is None:
             self.words += words(data)
+        elif self.in_note():
+            self.notes[-1][1] += words(data)
+        else:
+            self.code += data       # joined first: a colour may start in the middle of what counts as one word
 
 
 def text_words(text: str, title=None) -> list:
     """The words of a Markdown text as a reader of the rendered page meets them."""
     lines, _ = render.strip_front(text)
-    out, fenced, marks = [], False, 0
+    out, fence = [], ""             # fence: the marks that opened a code block; as many or more close it
     if title:
         out += words(title)
     for i, line in enumerate(lines):
-        if re.match(r"\s*(```|~~~)", line):
-            fenced = not fenced
+        run = re.match(r"\s*(```+|~~~+)([^`]*)$", line)
+        if run and not fence:
+            fence = run.group(1)
             continue
-        if fenced:
+        if run and run.group(1).startswith(fence) and not run.group(2).strip():
+            fence = ""
+            continue
+        if fence:
             out += words(line)
             continue
         if re.match(r"\s*!\[.*\]\([^)]*\)\s*$", line):          # a picture: its words are not on the page
@@ -205,9 +233,10 @@ def main(argv=None) -> int:
         problems.append(("network", "a stylesheet asks for a file from the web"))
     if fresh is not None and seen.figures != made.nfig:
         problems.append(("figures", f"the text has {made.nfig} mark(s) and the page holds {seen.figures} figure(s)"))
-    measured, warnings = False, []
+    measured, warnings = False, [("code", f"line {line}: {what}") for line, what in made.warnings]
     if not a.no_measure:
-        found, warnings, why = measure(a.page)
+        found, warned, why = measure(a.page)
+        warnings += warned
         if found is None:
             print(f"NOTE measured checks did not run: {why}")
         else:
