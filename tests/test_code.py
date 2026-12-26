@@ -125,7 +125,7 @@ class Cards(Folder):
         code, out, html = self.render(HINTED)
         self.assertEqual(code, 0, out)
         self.assertRegex(html, r'<div class="where"><span><a href="https://example.com/stop.py#L12-L17"><code>src/stop.py:12-17</code></a></span>')
-        self.assertRegex(html, r'data-n="13"></span><span class="t" style="--i:4">    <span class="hit">ask\(child\)</span></span></span>\n<div class="note" data-h="1">')
+        self.assertRegex(html, r'data-n="13"></span><span class="t" style="--i:4">    <span class="hit">ask\(child\)</span></span></span>\n<div class="note" data-h="1" style="--at:4">')
         self.assertEqual(html.count('class="note"'), 2)
 
     def test_the_check_reads_the_hints_in_the_order_of_the_text(self):
@@ -206,6 +206,30 @@ class Cards(Folder):
                 page.goto(self.page.resolve().as_uri())
                 hit, box = page.evaluate("['.hit', 'main pre'].map(s => document.querySelector(s).getBoundingClientRect().right)")
                 self.assertLessEqual(hit, box, width)
+            browser.close()
+
+    @unittest.skipUnless(HAS_BROWSER, "playwright is not installed")
+    def test_the_tip_of_a_bubble_is_under_its_piece_or_is_not_drawn(self):
+        from playwright.sync_api import sync_playwright
+        far = "call(first, " + "argument, " * 9 + "middle, " + "argument, " * 30 + ")"
+        self.render(f"# T\n\n`a.py:1-4`\n\n```python\nif held: return early({'x, ' * 60})\n    ask(child)\n{far}\n{'y = 1;  ' * 7}z = 2\n```\n\n"
+                    "1. `if held:` is first.\n2. `ask(child)` asks.\n3. `middle` is far in.\n4. `z = 2` ends.\n")
+        look = """() => [...document.querySelectorAll('.note')].map(n => { const h = n.previousElementSibling.querySelector('.hit').getBoundingClientRect(),
+            b = n.getBoundingClientRect(), tip = b.left + parseFloat(n.style.getPropertyValue('--tip')) + 6;
+            return [n.classList.contains('far'), h.left <= tip && tip <= h.right, b.top - h.bottom < 12]; })"""
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            for width in (360, 800, 1400):
+                page = browser.new_page(viewport={"width": width, "height": 800})
+                page.goto(self.page.resolve().as_uri())
+                seen = page.evaluate(look)
+                self.assertEqual(seen[:2], [[False, True, True]] * 2, width)
+                for one in seen[2:]:
+                    self.assertTrue(one[0] or one[1:] == [True, True], width)
+                end = page.evaluate("""() => { const pre = document.querySelector('.noted pre'), r = document.createRange();
+                    r.selectNodeContents(pre.querySelector('.l.on .t')); pre.scrollLeft = 1e6;
+                    return [r.getBoundingClientRect().right, pre.getBoundingClientRect().right]; }""")
+                self.assertLessEqual(end[0], end[1] + 1, f"the end of a line kept to one row can be scrolled to, {width}")
             browser.close()
 
     def test_two_labelled_blocks_are_a_pair_and_a_sentence_between_parts_them(self):
