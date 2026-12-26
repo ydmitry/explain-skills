@@ -37,12 +37,26 @@ def charge(order, key):
 3. `2 ** attempt` waits 1, 2, then 4 seconds. The last wait is wasted: no attempt follows it.
 ````
 
+**Choose the lines before you write a hint.** The page colours the lines in the list and dims all others, so the list says which lines matter. Name the one thing the section claims, and find the line that makes it true: that line is always in the list, however plain it looks. Then add the few without which it cannot be followed.
+
+- **A line that matters and needs no explaining** gets an item that is the piece alone. The page colours the line and draws no bubble:
+
+```markdown
+1. `bank.post(order, idempotency_key=key)`
+2. `!= 503` retries only when the bank is busy.
+```
+
+- **An odd or interesting line that the claim does not rest on** is not in the list, even when there is much to say about it.
+- **In a diff** the list holds lines with a `+` or a `-`: the code that makes the difference, not a comment about it or an unchanged line near it.
+- **In a walk** it holds the line that does this stop's work, and the call that leads to the next stop when that is shown.
+- **At most a third of the lines** of a block of more than six. When all are coloured, none is.
+
 **A good hint says what the line does not say itself:** why it is there, what breaks without it, what a value means, what a caller would get wrong. "Loops three times" retells the code and is left out.
 
 **It says no more than the file or a run shows.** How another system behaves, what "only" or "never" happens, which risk is the main one: check it, or leave it out.
 
 - **The first sentence says the point.** The page shows it dark and lets the sentences after it step back, as it does with the lines that carry no hint.
-- **Two to five hints for a block,** in the order of the lines, each one or two sentences. A line that needs no hint gets none.
+- **Two to five items for a block,** in the order of the lines, each hint one or two sentences.
 - **The piece is the smallest one that stands on one line only.** When it stands on two, copy more of the line. A line that repeats whole (`return None`) is taken in order.
 - **At most about 25 lines.** Leave out what no hint and no sentence needs: a line of dots (`# ...`) marks the gap, and the label names each part (`retry.py:41-46, 60-63`).
 - **A whole file is linked, not shown, also when the request names it.** A reader who asks for a file wants to understand it: show the parts that the text explains, each with its lines, and link the file once for the rest. Say in the report which lines are shown. Cutting the file into blocks one after the other is showing it whole.

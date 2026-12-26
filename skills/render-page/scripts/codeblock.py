@@ -8,6 +8,7 @@ The text stays plain Markdown. What makes a card more than a box:
                With no label, a path with lines at the end of the sentence above (... in `src/a.py:12-20`:) numbers them too.
   hints        a numbered list right below the block, each item opening with a piece of code copied from the line it is
                about: 1. `retries = 3` caps the attempts. The piece must stand on one line of the block, else it is refused.
+               An item that is the piece alone colours its line and draws no bubble: the line matters and needs no explaining.
                The page shows each hint in a bubble under its line whose tip touches the piece, and never cuts the piece off.
   ```diff      lines that start with + or - are tinted and counted; an @@ line numbers them. Where a line was replaced by
                one like it, the words that differ stand out.
@@ -25,6 +26,7 @@ SPAN = re.compile(r"(?:\*\*)?(`+)\s?(.+?)\s?\1")
 PATH = re.compile(r"[\w@~.+-]*(?:/[\w@.+-]+)*/?[\w@.+-]*\.\w+|[\w@~.+-]+(?:/[\w@.+-]+)+|Dockerfile|Makefile|Jenkinsfile")
 LINES = re.compile(r"(?::|#L|\blines?\s+)(\d+(?:\s*(?:-|–|to)\s*L?\d+)?(?:,\s*\d+(?:\s*(?:-|–|to)\s*L?\d+)?)*)")
 GAP = re.compile(r"\s*(?:#|//|--|/\*|<!--)?\s*(?:\.\.\.|…|⋯)\s*(?:\*/|-->)?\s*$")
+CROWD, CROWD_LINES = 0.5, 8     # more than this share of the lines coloured, in a block of this many, is warned of
 LONG = 40               # a block of more lines is warned of
 LABEL_WORDS = 4         # a label holds at most this many words beside its path and its lines
 PATH_WORDS = 6          # and this many when it opens with a path and ends with a colon
@@ -244,6 +246,12 @@ def verdict(label) -> str:
     return f" {said}" if said else ""
 
 
+def bare(item: str) -> bool:
+    """Whether an item of the list is a piece of code and nothing else."""
+    m = SPAN.match(item.strip())
+    return bool(m) and not item.strip()[m.end():].strip("*.:;, ")
+
+
 def twins(ties: list, body: list) -> list:
     """The other places of a diff that hold the change a hint is about: [(line index, start, end)]. One change, coloured everywhere.
     A line holds it when the hinted piece was added there too, or when its changed words are among those of the hinted line."""
@@ -314,8 +322,9 @@ def line_html(text: str, base: int, spans: list, hits: list, news=()) -> str:
     return "".join(out) + ("</span>" if within else "")
 
 
-def block(body: list, lang: str, label, ties: list, notes: list):
-    """(the block as HTML with each note right under its line, why its lines have no numbers or "")."""
+def block(body: list, lang: str, label, ties: list, notes: list, raw: list):
+    """(the block as HTML with each note right under its line, why its lines have no numbers or "").
+    `raw` are the first lines of the notes as written. A note that is its piece alone is hidden: its line is coloured, and that is all."""
     kind = "diff" if lang == "diff" else "console" if lang in ("console", "shell-session") else "code"
     nums, why = numbers(body, label, kind)
     code = "\n".join(body)
@@ -351,7 +360,7 @@ def block(body: list, lang: str, label, ties: list, notes: list):
             shown = re.sub(r"^(@@+ .*? @@+)", r'<span class="at"><span>\1</span></span>', shown)
         indent = len(line) - len(line.lstrip())
         out.append(f'<span class="{" ".join(cls)}"><span class="g"{gutter}></span><span class="t" style="--i:{indent}">{shown}</span></span>')
-        out += [f'<div class="note" data-h="{n}" style="--at:{ties[n - 1][1]}">{notes[n - 1]}</div>' for n in here]
+        out += [f'<div class="note" data-h="{n}" style="--at:{ties[n - 1][1]}"{" hidden" if bare(raw[n - 1]) else ""}>{notes[n - 1]}</div>' for n in here]
         at += len(line) + 1
     flags = [c for c, on in (("numbered", any(n is not None for n in nums)), ("hinted", bool(ties)), (kind, kind != "code")) if on]
     cls = f' class="{" ".join(flags)}"' if flags else ""
