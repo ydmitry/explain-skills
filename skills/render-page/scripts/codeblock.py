@@ -35,14 +35,34 @@ LANGS = {"py": "python", "python3": "python", "js": "js", "javascript": "js", "m
          "typescript": "js", "tsx": "js", "vue": "js", "sh": "sh", "bash": "sh", "zsh": "sh", "shell": "sh", "yml": "yaml",
          "rb": "ruby", "rs": "rust", "golang": "go", "kt": "java", "kotlin": "java", "cs": "java", "csharp": "java", "swift": "java",
          "c": "java", "cpp": "java", "h": "java", "jsonc": "json", "json5": "json", "toml": "yaml", "ini": "yaml", "scss": "css"}
+WORDS = {
+    "python": "and as assert async await break class continue def del elif else except finally for from global if import in is "
+              "lambda nonlocal not or pass raise return try while with yield match case None True False self",
+    "js": "async await break case catch class const continue default delete do else enum export extends finally for from function if "
+          "implements import in instanceof interface let new null of private public readonly return static super switch this throw try "
+          "type typeof undefined var void while yield true false",
+    "sh": "if then else elif fi for while until do done case esac in function return exit local export set shift trap",
+    "sql": "select from where group order by having join left right inner outer full on as and or not in is null insert into values "
+           "update set delete create table index view with union all distinct limit offset case when then else end desc asc count sum",
+    "go": "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return "
+          "select struct switch type var nil true false",
+    "rust": "as async await break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref "
+            "return self Self static struct super trait true type unsafe use where while",
+    "java": "abstract boolean break case catch class const continue data default do double else enum extends final finally float for fun "
+            "func guard if implements import in int interface internal let long new null override package private protected public return "
+            "sealed static string struct super suspend switch this throw throws try using val var void when while true false nil",
+    "ruby": "begin break case class def do else elsif end ensure false for if in module next nil not or and redo rescue retry return self "
+            "super then true unless until when while yield require",
+    "yaml": "true false null yes no", "json": "true false null", "css": "",
+}
 HASH = {"python", "sh", "ruby", "yaml"}
 SLASH = {"js", "go", "rust", "java", "css", "json"}
 
 
 def lexer(lang: str):
-    """What finds the comments of a language, and its strings, since a # or a // inside a string begins no comment."""
+    """What finds the parts of a language that get a colour: comments, strings, numbers, keywords, and names that are called or set."""
     lang = LANGS.get(lang, lang)
-    if lang not in HASH | SLASH | {"sql"}:
+    if lang not in WORDS:
         return None
     parts = []
     if lang == "python":
@@ -54,13 +74,22 @@ def lexer(lang: str):
     if lang == "sql":
         parts.append(r"(?P<c3>--[^\n]*)")
     parts.append(r"(?P<s>\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'" + (r"|`(?:\\.|[^`\\])*`" if lang in ("js", "go") else "") + ")")
-    return re.compile("|".join(parts))
+    if lang == "json":
+        parts.insert(0, r"(?P<k1>\"(?:\\.|[^\"\\\n])*\"(?=\s*:))")
+    if lang in ("yaml", "css"):
+        parts.append(r"(?P<k2>(?:(?<![^\n])|(?<=[\s{;]))[\w.-]+(?=\s*[:=](?:\s|$)))")
+    parts.append(r"(?P<n>(?<![\w.])\d[\w.]*)")
+    if WORDS[lang]:
+        parts.append(r"(?P<k>(?<![\w$.-])(?:" + "|".join(WORDS[lang].split()) + r")(?![\w-]))")
+    if lang not in ("yaml", "json"):
+        parts.append(r"(?P<f>(?<![\w$])[A-Za-z_$][\w$]*(?=\())")
+    return re.compile("|".join(parts), re.M | (re.I if lang == "sql" else 0))
 
 
 def paint(code: str, lang: str) -> list:
-    """The comments in `code`, which step back on the page: (start, end, "c"). Nothing else of a language is coloured."""
+    """The spans of `code` that have a colour: (start, end, c | s | n | k | f)."""
     lex = lexer(lang)
-    return [(m.start(), m.end(), "c") for m in lex.finditer(code) if m.lastgroup[0] == "c"] if lex else []
+    return [(m.start(), m.end(), m.lastgroup[0]) for m in lex.finditer(code)] if lex else []
 
 
 def label_of(line: str):
@@ -216,19 +245,22 @@ def verdict(label) -> str:
 
 
 def line_html(text: str, base: int, spans: list, hits: list, news=()) -> str:
-    """One line of code with its comments, the pieces that hints point at and, in a diff, the words that changed (`news`).
+    """One line of code with its colours, the pieces that hints point at and, in a diff, the words that changed (`news`).
     `spans` are places in the whole block."""
     cuts = {0, len(text)}
     near = [(max(a - base, 0), min(b - base, len(text)), c) for a, b, c in spans if a - base < len(text) and b - base > 0]
     for a, b, *_ in near + hits + list(news):
         cuts |= {a, b}
-    cuts, out = sorted(cuts), []
+    cuts, out, within = sorted(cuts), [], False
     for a, b in zip(cuts, cuts[1:]):
-        cls = [c for x, y, c in near if x <= a and b <= y][:1] + ["hit" for x, y in hits if x <= a and b <= y][:1]
-        cls += ["new" for x, y in news if x <= a and b <= y][:1]
+        hit = any(x <= a and b <= y for x, y in hits)
+        if hit != within:       # the piece is one element whatever stands in it: the tip of the bubble is placed by its box
+            out.append('<span class="hit">' if hit else "</span>")
+            within = hit
+        cls = [c for x, y, c in near if x <= a and b <= y][:1] + ["new" for x, y in news if x <= a and b <= y][:1]
         piece = html.escape(text[a:b], quote=False)
         out.append(f'<span class="{" ".join(cls)}">{piece}</span>' if cls else piece)
-    return "".join(out)
+    return "".join(out) + ("</span>" if within else "")
 
 
 def block(body: list, lang: str, label, ties: list, notes: list):
@@ -261,7 +293,7 @@ def block(body: list, lang: str, label, ties: list, notes: list):
         if here:
             cls.append("on")
         gutter = f' data-n="{nums[i]}"' if nums[i] is not None else ""
-        shown = line_html(line, at, spans, [(t[1], t[2]) for t in ties if t[0] == i], news.get(i, ()))
+        shown = line_html(line, at, spans if here else [s for s in spans if s[2] == "c"], [(t[1], t[2]) for t in ties if t[0] == i], news.get(i, ()))
         if kind == "diff" and nums[i] is None:
             shown = re.sub(r"^(@@+ .*? @@+)", r'<span class="at"><span>\1</span></span>', shown)
         indent = len(line) - len(line.lstrip())
