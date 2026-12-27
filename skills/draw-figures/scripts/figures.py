@@ -165,16 +165,18 @@ def is_free(svg: str) -> bool:
 
 
 def finish(svg: str, mark: dict) -> str:
-    """A freely drawn figure with what a text and a page need: the mark's sentence as its label, ids and style rules
-    that no other figure shares, and a light ground, so that its colours read on a dark screen too. Finishing it
-    twice changes nothing."""
+    """A figure as it was drawn, with what a text and a page need: the mark's sentence as its label, and ids and style
+    rules that no other figure shares. One that types its own colours also gets a light ground, so that they read on
+    a dark screen too. Finishing it twice changes nothing."""
+    free, svg = is_free(svg), TOKENS.sub("", svg)
     root = ROOT.search(svg)
-    if not root or not is_free(svg):
+    if not root:
         return svg
     fid, head, rest = mark["id"], svg[:root.start()], svg[root.end():]
-    tag = re.sub(r"\s(?:id|role|data-own|aria-[\w-]+)=(\"[^\"]*\"|'[^']*')", "", root.group(0))
+    tag = re.sub(r"\s(?:id|role|width|height|data-own|aria-[\w-]+)=(\"[^\"]*\"|'[^']*')", "", root.group(0))
     label = mark["claim"].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
-    tag = f'<svg id="{fid}" data-own="" role="img" aria-label="{label}"' + tag[4:]
+    space = "" if re.search(r"\sxmlns=", tag) else f' xmlns="{SVG_NS}"'
+    tag = f'<svg{space} id="{fid}"{" data-own=" + chr(34) * 2 if free else ""} role="img" aria-label="{label}"' + tag[4:]
     rest = re.sub(r"\s*<(title|desc)\b[^>]*>.*?</\1>", "", rest, flags=re.S)
     old = {i for i in re.findall(r"\sid=[\"']([^\"']+)[\"']", rest) if not i.startswith(fid + "-")}
     name = lambda i: f"{fid}-{i}" if i in old else i
@@ -190,7 +192,7 @@ def finish(svg: str, mark: dict) -> str:
         return m[1] + (m[2] if "@" in m[2] else re.sub(r"([^{}]+)\{([^{}]*)\}", rule, m[2])) + m[3]
     rest = re.sub(r"(<style\b[^>]*>)(.*?)(</style>)", scope, rest, flags=re.S)
     box = re.search(r"viewBox=[\"']\s*([-\d.]+)[\s,]+([-\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)", tag)
-    if box and "data-ground=" not in rest:
+    if free and box and "data-ground=" not in rest:
         x, y, w, h = box.groups()
         rest = f'\n  <rect data-ground="" x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="#ffffff"/>' + rest
     return head + tag + rest
@@ -414,24 +416,12 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
     if local(root.tag) != "svg":
         problem("not-xml", f"the root is <{local(root.tag)}>, not <svg>")
         return out
-    if root.tag != f"{{{SVG_NS}}}svg":
-        problem("no-xmlns", f'the root needs xmlns="{SVG_NS}" or the file shows nothing on its own')
     box = view_box(root)
     if not box:
         problem("no-viewbox", 'the root needs viewBox="0 0 W H"')
     else:
         if box[0] > MAX_WIDTH:
             problem("too-wide", f"the viewBox is {box[0]:g} wide; {MAX_WIDTH} at most")
-        for attr, want in (("width", box[0]), ("height", box[1])):
-            if root.get(attr) is not None and number(root.get(attr)) != want:
-                problem("typed-size", f'{attr}="{root.get(attr)}"; leave width and height to `place`')
-    if root.get("role") != "img" or not (root.get("aria-label") or "").strip():
-        problem("a11y-missing", 'the root needs role="img" and an aria-label')
-    elif " ".join(root.get("aria-label").split()) != mark["claim"]:
-        problem("label-differs", f'the aria-label is "{" ".join(root.get("aria-label").split())}" and the mark says "{mark["claim"]}"')
-    if root.get("id") != fid:
-        problem("id-differs", f'the root has id="{root.get("id")}"; it is {fid}')
-
     ids, refs, css_rules, decls, shown, plain_numbers, labels = [], [], [], [], [], [], []
     for el in root.iter():
         tag = local(el.tag)
@@ -473,11 +463,7 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
     for css in css_rules:
         for at in sorted(set(re.findall(r"@[\w-]+", css))):
             problem("at-rule", f"{at}: a figure holds no at-rule; the tokens already turn with the screen")
-        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
-            for sel in selectors.split(","):
-                sel = sel.strip()
-                if sel and not sel.startswith("@") and not re.match(rf"#{fid}(?![\w-])", sel):
-                    problem("unscoped-style", f'"{sel}": start the selector with #{fid}')
+        for _, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
             decls += declarations(body)
             for ref in re.findall(r"url\(\s*[\"']?([^)\"']*)", body):
                 refs.append(ref[1:]) if ref.startswith("#") else problem("external-ref", f"url({ref[:60]})")
@@ -496,8 +482,6 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
         if size and float(size.group(1)) < MIN_FONT:
             problem("text-too-small", f"font-size {size.group(1)}; {MIN_FONT} at least: a page shows a figure at four fifths of its size")
     for i in sorted(set(ids)):
-        if not i.startswith(fid + "-"):
-            problem("unscoped-id", f'id="{i}": start it with {fid}-')
         if ids.count(i) > 1:
             problem("duplicate-id", f'id="{i}" is defined {ids.count(i)} times')
     for ref in sorted(set(refs)):
@@ -668,15 +652,15 @@ def check(a) -> int:
         else:
             measured = True
             found = [f for f in found if f[2] != "text-too-small"]
-            order, free = {"error": 0, "warn": 1, "advisory": 2}, {fid for fid, svg, _ in drawn if is_free(svg)}
+            order = {"error": 0, "warn": 1, "advisory": 2}
             for f in sorted(result, key=lambda f: (f.get("svg", ""), order.get(f.get("tier"), 3))):
                 tier, where, kind = TIERS.get(f.pop("tier", ""), "NOTE"), f.pop("svg", ""), f.pop("type", "")
-                if kind in ("split-label", "manifest-missing", "dead-canvas") and where in free:
+                if kind in ("split-label", "manifest-missing", "dead-canvas"):
                     continue                # how a label is split, arrows listed and space filled is its maker's
-                if where in free and kind == "edge-through-node":
+                if kind == "edge-through-node":
                     tier = "WARN"           # an arrow may lead into a group, or carry a label on a box
-                elif where in free and tier == "WARN" and kind in ("text-collision", "zone-invisible"):
-                    tier = "NOTE"           # two lines set close, a white box on the white ground
+                elif tier == "WARN" and kind in ("text-collision", "zone-invisible"):
+                    tier = "NOTE"           # two lines set close, a box of the ground's own colour with an outline
                 found.append((tier, where, kind, json.dumps(f, ensure_ascii=False)))
     problems = show(found)
     print(last_line(problems, f"{plural(len(marks), 'mark')}, sizes {'measured' if measured else 'not measured'}",
