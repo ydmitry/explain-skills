@@ -24,39 +24,6 @@ Results and limits are easy to pass over: a row of a results table can hide a ga
 
 A mark that already stands in the text and fails a test is not drawn. Say so in your report: its claim stays a sentence, and the mark comes out of the text.
 
-## What a figure holds
-
-**A figure explains its claim: someone who sees only the figure and its sentence understands what happens and why.** It holds, in this order of weight:
-
-1. **The outcome the claim asserts,** marked so that the eye lands there first: the strongest colour, and a short label with the reason or the effect.
-2. **The state it is compared with,** drawn the same way, so that the difference is the only thing that changes.
-3. **The parts the claim speaks of,** each under the name the text gives it, with one short line that says what happens there or what makes it different.
-4. **The real thing where the text has one:** the line of code, the value, the file name, in place of a box that only names it.
-
-**A figure is taken in at a look: about 40 words, in lines of a few words each, across the full width of the text.** Boxes with only names in them leave the explaining to the reader. A second case, a further detail or a side effect that the sentence does not speak of hides the claim, so it stays in the text, however good it is.
-
-One figure carries one claim: three claims are three figures.
-
-## The form a reader expects
-
-**Where readers know a form for a kind of claim, use it.** They can read it before reading a word:
-
-| The claim is about | Form |
-|---|---|
-| a before and an after, or two versions | the two states side by side or one above the other, drawn alike |
-| steps in order | boxes from left to right, or numbered |
-| steps that pass between several parts | swimlanes: a lane for each part, time from left to right |
-| dates, and a span between them | a line of time |
-| one share of a whole | a filled track |
-| a whole split into a few parts | a pie, each slice with its number |
-| amounts on one scale, or a limit | bars from zero, the limit as a line across them |
-| something kept out, or a boundary | zones with a wall between them |
-| code that behaves differently | the lines of code, with the span or the line that matters marked |
-
-For any other claim, draw what fits it. Rows and columns of values are a table, never a figure.
-
-An arrow is drawn only for a sequence, a cause or a movement: a reader takes it to mean that something acts or flows. **A sequence shows where it starts and reads one way,** so an arrow that bends around a box to come back needs a label that says when.
-
 ## The mark
 
 Where the figure goes, write one line as a paragraph of its own:
@@ -76,35 +43,30 @@ Figure: Before the guard 60% of the runs were covered, after it 95%.
 **If you are your tool's small, fast model and it can start a subagent on the next model up, that subagent draws,** however few the figures are: in Claude Code, Haiku hands to Sonnet. Follow `references/figure-agent.md` in place of these steps. A larger model draws itself.
 
 1. **`FIGS marks TEXT`** lists the marks and the file each one gets: `figures/<name of the text>/fig-1.svg` beside the text, numbered in the order of the marks.
-2. **Read `references/figure-file.md`,** once, before the first `<svg>`: the shape of the file, the colour tokens, and how a number and an arrow are written so that the check can test them.
-3. **Draw each figure as its own file.** It holds what "What a figure holds" lists.
-4. **`FIGS check TEXT`** until its last line starts with `OK`. Fix a line that starts `WARN` too, or say why it stays. `references/findings.md` has the fix for each finding.
-5. **`FIGS preview TEXT`** writes a picture of each figure, for a light and a dark screen, and prints where: a temporary folder, or the one given with `--out`. Look at each one once: does it explain the claim to someone who has not read the text?
-6. **`FIGS place TEXT`** finishes the files and writes an image line above each mark.
+2. **Draw each figure as one SVG file** that gets its mark's claim across to a reader. How it looks is yours: the picture, the layout, the colours, and how much it says.
+3. **`FIGS check TEXT`** until its last line starts with `OK`. Each finding says what is wrong. Fix a line that starts `WARN` too, or say why it stays.
+4. **`FIGS preview TEXT`** writes a picture of each figure and prints where. Look at each one once: does it get the claim across, and is everything on it true?
+5. **`FIGS place TEXT`** finishes the files and writes an image line above each mark.
 
-## Where the labels come from
+## What is fixed
 
-**A number, a name or a piece of code is copied from the text, never made up.** The check stops at a number that the text lacks, and lists the words that it lacks so that you can read them once: a plain word that explains is fine, a new name or a new fact is not.
+**Three things hold for every figure, however it looks:**
 
-If the figure needs a fact the text lacks, the text is missing it: add it there, where a reader will read it.
+- **Its facts come from the text.** Every number, name and piece of code on it is copied from there; the words that explain them may be your own. The check stops at a number that the text lacks. A number worked out from the text's numbers says how on its label: `<text data-from="17 October minus 2 May">168 days</text>`. If the figure needs a fact the text lacks, add it to the text first.
+- **It is one file that stands alone,** with a `viewBox` 720 wide or less and labels of 12 units or more: no script, `foreignObject`, animation, `@` rule in its styles, or link to another file.
+- **It is drawn for a light ground.** `place` puts a white card behind it, so it also reads on a dark screen.
 
-## The file
+`place` writes the rest: the mark's sentence as the accessible name, the size, and ids that no other figure of the page shares. When you change a mark, run `place` again.
 
-- **One file for one figure:** `fig-N.svg`, for the Nth mark of the text.
-- **It names no colour.** Fills and strokes read tokens such as `var(--ok)` and `var(--text)`, so the figure follows a light and a dark screen. `place` writes the palette into the file.
-- **Its `aria-label` is the mark's sentence.** When you change the mark, change the label with it; the check compares the two.
-- **A mark that draws a number carries it:** `data-value="620"` on a bar, with `data-of` for a share of a whole. The check then compares the drawing with its numbers.
-- **Its ids and its style rules start with its own id,** so several figures can stand inline in one page.
+**A text mainly read on a phone gets figures 400 wide or less:** a page scrolls a wider one sideways there.
 
-`place` leaves a file that shows correctly wherever a browser draws it: on GitHub, in an editor's preview, in a page. Where an image is needed, as in a chat message or an issue tracker, use the pictures that `preview` writes. They are saved at twice the drawn size, so a figure 720 wide is a picture about 1440 pixels wide: where the place lets you set a width, as GitHub does with `<img width="720">`, give the drawn one.
-
-**On a phone a page scrolls a figure wider than about 400 sideways.** For a text that is mainly read there, draw 400 wide with the parts stacked.
+Where an image file is needed, as in a chat message or an issue tracker, use the pictures that `preview` writes. They are saved at twice the drawn size, so give the drawn width where the place lets you set one, as GitHub does with `<img width="720">`.
 
 ## What a clean check does not show
 
-A last line that starts with `OK` means each mark has a figure with its sentence as the label, no colour is typed, no label holds a number the text lacks, every mark that carries its number is drawn in proportion to it, and nothing measured collides or leaves the canvas.
+A last line that starts with `OK` means that each mark has a figure, no label holds a number the text lacks, nothing measured collides or leaves the canvas, and a shape that carries its number (`data-value`) is drawn in proportion to it.
 
-**It does not show that the figure explains its claim, or that its own words are true.** Only the look at the picture in step 5 does.
+**It does not show that the figure gets its claim across, or that its own words are true.** Only the look at the picture does.
 
 Without the `playwright` package the check measures nothing and says so. Then say in your report that the geometry was not measured.
 

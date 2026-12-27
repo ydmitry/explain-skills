@@ -110,15 +110,15 @@ It has no script. A review asks whether the text is right; this asks whether a r
 
 **A figure is for a claim whose structure is the point, and the text owns every fact in it.** A line `Figure:` with one sentence marks the figure in the text. The two readers read that sentence with the rest, and on the page it stands above the figure.
 
-The skill says which claims get a figure: there must be a second state to contrast, and the drawing must still argue the claim with its labels deleted. It says what a figure holds, so that it explains the claim and does not only name its parts, and which form readers expect for which claim. One short reference holds the shape of the file.
+The skill says which claims get a figure: there must be a second state to contrast, and the drawing must still argue the claim with its labels deleted. How the figure looks is left to the model: in two blind rounds, one reader picked the figure drawn by the skill's own rules 10 times and the figure the same model drew without them 24 times.
 
-A figure is one SVG file that names no colour. It reads tokens, so it follows a light and a dark screen.
+A figure is one SVG file on a light ground, so it reads the same on a light and a dark screen. A figure that names no colour and reads the tokens of `assets/tokens.css` turns dark with the page.
 
 It ships `scripts/figures.py`:
 
 - `brief` writes a plan with a block for each mark, for when another agent draws the figures.
-- `check` stops at a typed colour, a label that is not the mark's sentence, and a number that the text lacks. It lists the words that the text lacks, for you to read once. With `playwright` it also measures: labels that collide, a box that leaves the canvas, an arrow that lands on nothing.
-- `preview` writes a picture of each figure, and `place` finishes the files and writes an image line into the text.
+- `check` stops at a number that the text lacks and at anything that keeps the file from standing alone. It lists the words that the text lacks, for you to read once. With `playwright` it also measures: labels that collide, a box that leaves the canvas, an arrow that lands on nothing.
+- `preview` writes a picture of each figure. `place` gives each file its sentence, its size and ids of its own, and writes an image line into the text.
 
 ## render-page
 

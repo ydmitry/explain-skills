@@ -14,8 +14,8 @@ drawn as fig-N.svg in the figures folder: figures/<name of the text>/ beside the
            skips the browser.
   preview  write a picture of each figure for a light and a dark screen into --out DIR (a new folder of the
            system's temporary folder by default), and preview.html to open in a browser
-  place    finish the files (the token block, width and height from the viewBox) and write an image line
-           above each mark. Changes nothing while the source check lists a problem.
+  place    finish the files (the mark's sentence as the label, the size, ids of their own, a light ground; or the
+           token block, for a figure that reads colour tokens) and write an image line above each mark. Changes nothing while the source check lists a problem.
 """
 import argparse
 import json
@@ -24,6 +24,7 @@ import os
 import re
 import sys
 import tempfile
+import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -34,9 +35,6 @@ MAX_WIDTH = 720    # a page's text column: one viewBox unit is one CSS pixel at 
 MIN_FONT = 12      # units; a page shows a figure down to four fifths of its size, and 12 x 0.8 stays above 9.5 pixels
 SHRINK = 0.8       # so the figures are measured at that size
 MIN_CLAIM = 4      # words; a shorter mark names a medium and states no claim
-MAX_LINE = 10      # words on one line of a label, and words on a whole figure: house style, from the figures
-MIN_WORDS = 20     # that one reader picked in a blind look at 23 pairs: those of 23 to 88 words mostly won over
-MAX_WORDS = 60     # those of about 13 (the median of the winners was 42), and the two fullest, of 89 and 97, lost
 MARK = re.compile(r"Figure:\s+(\S.*?)\s*$")
 IMAGE = re.compile(r"!\[.*\]\(\s*<?([^()<>]+?)>?\s*\)\s*$")
 ROOT = re.compile(r"<svg\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>")
@@ -157,6 +155,67 @@ def brief(a) -> int:
     print(path)
     print(f"{plural(len(marks), 'block')}: {new} new, {updated} updated.")
     return 0
+
+
+# ---- a figure that types its own colours ------------------------------------------------------------------
+
+def is_free(svg: str) -> bool:
+    """Its maker chose the colours. A figure that reads the tokens of tokens.css follows a dark screen by itself."""
+    return "var(--" not in TOKENS.sub("", svg)
+
+
+def finish(svg: str, mark: dict) -> str:
+    """A freely drawn figure with what a text and a page need: the mark's sentence as its label, ids and style rules
+    that no other figure shares, and a light ground, so that its colours read on a dark screen too. Finishing it
+    twice changes nothing."""
+    root = ROOT.search(svg)
+    if not root or not is_free(svg):
+        return svg
+    fid, head, rest = mark["id"], svg[:root.start()], svg[root.end():]
+    tag = re.sub(r"\s(?:id|role|data-own|aria-[\w-]+)=(\"[^\"]*\"|'[^']*')", "", root.group(0))
+    label = mark["claim"].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+    tag = f'<svg id="{fid}" data-own="" role="img" aria-label="{label}"' + tag[4:]
+    rest = re.sub(r"\s*<(title|desc)\b[^>]*>.*?</\1>", "", rest, flags=re.S)
+    old = {i for i in re.findall(r"\sid=[\"']([^\"']+)[\"']", rest) if not i.startswith(fid + "-")}
+    name = lambda i: f"{fid}-{i}" if i in old else i
+    rest = re.sub(r"(\sid=)([\"'])([^\"']+)\2", lambda m: f"{m[1]}{m[2]}{name(m[3])}{m[2]}", rest)
+    rest = re.sub(r"(url\(\s*[\"']?#)([^)\"'\s]+)", lambda m: m[1] + name(m[2]), rest)
+    rest = re.sub(r"(href=[\"']#)([^\"']+)", lambda m: m[1] + name(m[2]), rest)
+
+    def scope(m):
+        def rule(k):
+            own = [re.sub(r"#([\w-]+)", lambda i: "#" + name(i[1]), one.strip()) for one in k[1].split(",")]
+            own = [one if re.match(rf"#{fid}(?![\w-])", one) else f"#{fid} {one}" for one in own if one]
+            return re.match(r"\s*", k[1])[0] + ", ".join(own) + " {" + k[2] + "}"
+        return m[1] + (m[2] if "@" in m[2] else re.sub(r"([^{}]+)\{([^{}]*)\}", rule, m[2])) + m[3]
+    rest = re.sub(r"(<style\b[^>]*>)(.*?)(</style>)", scope, rest, flags=re.S)
+    box = re.search(r"viewBox=[\"']\s*([-\d.]+)[\s,]+([-\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)", tag)
+    if box and "data-ground=" not in rest:
+        x, y, w, h = box.groups()
+        rest = f'\n  <rect data-ground="" x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="#ffffff"/>' + rest
+    return head + tag + rest
+
+
+def order_or_axis(labels: list) -> set:
+    """The numbers that state no fact: of a step ("2.", "4", "2nd run"), and of the ticks of an axis, three or more
+    evenly spaced numbers in one row or one column. labels: (text, x, y) of each label."""
+    out, ticks = set(), {}
+    for text, x, y in labels:
+        marks = {c for c in text if c.isdigit() and not c.isdecimal()}      # circled numbers and the like
+        out |= marks | {str(int(unicodedata.numeric(c))) for c in marks}
+        said = text.strip()
+        step = re.match(r"(?:step\s+)?(\d{1,2})(?:$|[.):](?!\d)|(?:st|nd|rd|th)\b)", said, re.I)
+        if step and int(step[1]) <= 20:
+            out.add(step[1])
+        tick = re.fullmatch(r"(-?\d[\d,]*(?:\.\d+)?)\s*(?:%|[a-zA-Z]{1,3})?", said)
+        if tick:
+            for line in (("x", x), ("y", y)):
+                ticks.setdefault(line, []).append(tick[1].replace(",", ""))
+    for row in ticks.values():
+        v = sorted({float(n) for n in row})
+        if len(v) > 2 and max(b - a for a, b in zip(v, v[1:])) - min(b - a for a, b in zip(v, v[1:])) < 1e-6 * max(map(abs, v)):
+            out |= set(row)
+    return out
 
 
 # ---- reading a figure's source ----------------------------------------------------------------------------
@@ -345,7 +404,8 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
     if not path.exists():
         problem("not-drawn", f"no {path.name} for the mark on line {mark['line']}")
         return out
-    raw = path.read_text()
+    raw = finish(path.read_text(), mark)
+    free = is_free(raw)
     try:
         root = ET.fromstring(raw)
     except ET.ParseError as exc:
@@ -372,7 +432,7 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
     if root.get("id") != fid:
         problem("id-differs", f'the root has id="{root.get("id")}"; it is {fid}')
 
-    ids, refs, css_rules, decls, shown, lines = [], [], [], [], [], []
+    ids, refs, css_rules, decls, shown, plain_numbers, labels = [], [], [], [], [], [], []
     for el in root.iter():
         tag = local(el.tag)
         if tag in BANNED:
@@ -384,13 +444,9 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
         if tag in ("text", "title", "desc"):
             shown.append(" ".join(el.itertext()))
         if tag == "text":
-            lines.append(el.text or "")
-            for part in el:                      # a <tspan> that moves down starts a new line of the label
-                more = "".join(part.itertext()) + (part.tail or "")
-                if part.get("dy") or part.get("y"):
-                    lines.append(more)
-                else:
-                    lines[-1] += more
+            labels.append((" ".join("".join(el.itertext()).split()), el.get("x"), el.get("y")))
+            if el.get("data-from"):
+                plain_numbers.append(el)
         if el is not root and el.get("id") is not None:
             ids.append(el.get("id"))
         for key, value in el.attrib.items():
@@ -425,6 +481,8 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
             decls += declarations(body)
             for ref in re.findall(r"url\(\s*[\"']?([^)\"']*)", body):
                 refs.append(ref[1:]) if ref.startswith("#") else problem("external-ref", f"url({ref[:60]})")
+    if free:                                # its colours and fonts are its maker's
+        decls = [(prop, value) for prop, value in decls if prop == "font-size"]
     known = set(re.findall(r"(--[\w-]+)\s*:", token_css())) | {p for p, _ in decls if p.startswith("--")}
     for prop, value in decls:
         if (prop in COLOUR_PROPS or prop.startswith("--")) and typed_colour(value):
@@ -460,21 +518,17 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
         if missing:
             problem("value-not-drawn", f"the brief's data has {', '.join(missing)} and the figure does not show it "
                     '(a number outside parentheses on the data line is a value to draw: write "the top row", not "row 1")')
-    for line in lines:
-        if len(line.split()) > MAX_LINE:
-            out.append(("WARN", fid, "label-long", f'"{" ".join(line.split())[:60]}" is {len(line.split())} words; {MAX_LINE} at most on '
-                        "one line: shorten it, or give it a second line"))
-    total = sum(len(label.split()) for label in shown)
-    if total > MAX_WORDS:
-        out.append(("WARN", fid, "words-many", f"the figure holds {total} words; about {MAX_WORDS} at most: take out the parts "
-                    "that the claim does not need"))
-    elif total < MIN_WORDS and not any(el.get("data-value") for el in root.iter()):   # a drawn number explains itself
-        out.append(("WARN", fid, "words-few", f"the figure holds {total} words: it may only name its parts; say in each what happens there"))
+    for el in plain_numbers:                # worked out from the text's numbers, and it says how
+        said = " ".join("".join(el.itertext()).split())
+        allowed_n = allowed_n | tokens(said)[1]
+        out.append(("NOTE", fid, "worked-out", f'"{said}" from {el.get("data-from")}: work it out once more'))
+    allowed_n = allowed_n | order_or_axis(labels)
     if words - allowed_w:
         out.append(("NOTE", fid, "new-words", f"the text does not have: {', '.join(sorted(words - allowed_w))}. A plain word that explains is "
                     "fine; a name, a piece of code or a fact is not"))
     if numbers - allowed_n:
-        problem("new-numbers", f"neither the text nor a brief has: {', '.join(sorted(numbers - allowed_n))}")
+        problem("new-numbers", f"the text does not have: {', '.join(sorted(numbers - allowed_n))}. Write the text's number; one worked out "
+                'from the text\'s numbers says how on its label: <text data-from="8 minus 3">')
     for tier, kind, detail in value_findings(root, allowed_n, (block or {}).get("shape", "").strip().strip("`")):
         out.append((tier, fid, kind, detail))
     return out
@@ -504,7 +558,7 @@ def source_check(a):
         found += mine
         if path.exists() and not any(k in ("not-xml",) for _, _, k, _ in mine):
             box = view_box(ET.fromstring(path.read_text()))
-            drawn.append((m["id"], path.read_text(), box[0] if box else MAX_WIDTH))
+            drawn.append((m["id"], finish(path.read_text(), m), box[0] if box else MAX_WIDTH))
     if a.figures.is_dir():
         for extra in sorted(a.figures.glob("fig-*.svg")):
             n = re.fullmatch(r"fig-(\d+)", extra.stem)
@@ -561,8 +615,9 @@ def host_page(figs: list, switch=False) -> str:
 body {{ margin: 0; background: var(--bg); }}
 main {{ width: {MAX_WIDTH + 2}px; margin: 0 auto; padding: 16px 0; }}
 .fig {{ background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin: 0 0 24px; }}
-.fig svg {{ display: block; width: 100%; height: auto; font-family: var(--font-body); }}
-.fig svg text {{ fill: var(--text); }}
+.fig svg {{ display: block; width: 100%; height: auto; }}
+.fig svg:not([data-own]) {{ font-family: var(--font-body); }}
+.fig svg:not([data-own]) text {{ fill: var(--text); }}
 </style></head>
 <body><main>
 {button}
@@ -613,9 +668,15 @@ def check(a) -> int:
         else:
             measured = True
             found = [f for f in found if f[2] != "text-too-small"]
-            order = {"error": 0, "warn": 1, "advisory": 2}
+            order, free = {"error": 0, "warn": 1, "advisory": 2}, {fid for fid, svg, _ in drawn if is_free(svg)}
             for f in sorted(result, key=lambda f: (f.get("svg", ""), order.get(f.get("tier"), 3))):
                 tier, where, kind = TIERS.get(f.pop("tier", ""), "NOTE"), f.pop("svg", ""), f.pop("type", "")
+                if kind in ("split-label", "manifest-missing", "dead-canvas") and where in free:
+                    continue                # how a label is split, arrows listed and space filled is its maker's
+                if where in free and kind == "edge-through-node":
+                    tier = "WARN"           # an arrow may lead into a group, or carry a label on a box
+                elif where in free and tier == "WARN" and kind in ("text-collision", "zone-invisible"):
+                    tier = "NOTE"           # two lines set close, a white box on the white ground
                 found.append((tier, where, kind, json.dumps(f, ensure_ascii=False)))
     problems = show(found)
     print(last_line(problems, f"{plural(len(marks), 'mark')}, sizes {'measured' if measured else 'not measured'}",
@@ -657,11 +718,13 @@ def preview(a) -> int:
 # ---- finishing the files ----------------------------------------------------------------------------------
 
 def stamp(svg: str, width: float, height: float) -> str:
-    """The figure file with the token block as its first child and its size on the root."""
+    """The figure file with its size on the root and, when it reads tokens, the token block as its first child."""
     svg = TOKENS.sub("", svg)
     root = ROOT.search(svg)
     tag = re.sub(r"\s(?:width|height)=(\"[^\"]*\"|'[^']*')", "", root.group(0))
     tag = tag[:-1].rstrip() + f' width="{width:g}" height="{height:g}">'
+    if is_free(svg):
+        return svg[:root.start()] + tag + svg[root.end():]
     return svg[:root.start()] + tag + "\n  " + token_block() + svg[root.end():]
 
 
@@ -675,7 +738,7 @@ def place(a) -> int:
     for m in reversed(marks):
         path = a.figures / f"{m['id']}.svg"
         svg = path.read_text()
-        done = stamp(svg, *view_box(ET.fromstring(svg)))
+        done = stamp(finish(svg, m), *view_box(ET.fromstring(svg)))
         if done != svg:
             path.write_text(done)
         target = Path(os.path.relpath(path, a.text.parent)).as_posix()
