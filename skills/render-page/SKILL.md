@@ -74,7 +74,7 @@ A figure about 400 units wide or less shows whole on a phone. **The check warns 
 
 ## The look of the page
 
-**The colours and fonts are the tokens in `assets/tokens.css`,** the same file `draw-figures` holds, so a figure and the page around it turn dark together. The layout is `assets/page.html`.
+**The colours and fonts are the tokens in `assets/tokens.css`,** the same file `draw-figures` holds. A figure that types its own colours stands on a white card, on a dark page too; one that reads the tokens turns dark with the page. The layout is `assets/page.html`.
 
 To give pages another look, change those two files and keep the token names. Then run the plugin's tests: one of them fails when the two skills' token files differ.
 
