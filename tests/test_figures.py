@@ -109,7 +109,7 @@ class Brief(Folder):
 
 class Check(Folder):
     def test_a_complete_figure_passes(self):
-        self.draw()
+        self.draw(GOOD.replace("</svg>", "".join(f'<text class="lbl" x="10" y="{100 + i}">all 8 pass</text>' for i in range(5)) + "</svg>"))
         code, out = self.check()
         self.assertEqual(code, 0, out)
         self.assertEqual(self.last(out), "OK: nothing to fix. Checked: 1 mark, sizes not measured.")
@@ -172,12 +172,13 @@ class Check(Folder):
         code, out = self.check()
         self.assertIn("PROBLEM fig-1: at-rule", out)
 
-    def test_a_word_the_text_does_not_have_is_a_problem(self):
+    def test_a_word_the_text_does_not_have_is_listed_and_does_not_block(self):
         self.draw(GOOD.replace(">all 8 pass<", ">all 8 pass in staging<"))
         code, out = self.check()
-        self.assertIn("PROBLEM fig-1: new-words", out)
+        self.assertIn("NOTE fig-1: new-words", out)
         self.assertIn("staging", out)
         self.assertNotIn("pass,", out)
+        self.assertEqual(code, 0, out)
 
     def test_a_number_the_text_does_not_have_is_a_problem(self):
         self.draw(GOOD.replace(">3 of 8 pass<", ">3 of 8 pass in 42 ms<"))
@@ -189,6 +190,7 @@ class Check(Folder):
         self.draw(GOOD.replace(">all 8 pass<", ">all 8 pass in staging<"),
                   BRIEF.replace("after 8 of 8", "after 8 of 8 in staging"))
         code, out = self.check()
+        self.assertNotIn("new-words", out)
         self.assertEqual(code, 0, out)
 
     def test_a_number_in_a_source_pointer_allows_nothing(self):
@@ -202,10 +204,17 @@ class Check(Folder):
         self.assertIn("PROBLEM fig-1: value-not-drawn", out)
         self.assertIn("17", out)
 
-    def test_no_brief_is_a_problem(self):
+    def test_a_figure_needs_no_brief(self):
         self.draw(brief=None)
         code, out = self.check()
-        self.assertIn("PROBLEM brief-missing", out)
+        self.assertNotIn("brief", out)
+        self.assertEqual(code, 0, out)
+
+    def test_a_new_number_is_a_problem_without_a_brief_too(self):
+        self.draw(GOOD.replace(">3 of 8 pass<", ">3 of 8 pass in 42 ms<"), brief=None)
+        code, out = self.check()
+        self.assertIn("PROBLEM fig-1: new-numbers", out)
+        self.assertIn("42", out)
 
     def test_a_brief_with_an_empty_shape_is_a_problem(self):
         self.draw(brief=BRIEF.replace("shape: the Gap", "shape:"))
@@ -415,24 +424,37 @@ class Measured(Folder):
         self.assertTrue((shots / "preview.html").exists())
 
 
-class Scans(Folder):
-    """Everything on a figure is scanned, not read: a long label and a crowd of words are listed."""
+class Explains(Folder):
+    """A figure explains its claim in short lines: a crowd of words is listed, and so is a figure that only names its parts."""
 
-    def test_the_good_figure_gets_neither_warning(self):
+    def words(self, n):
+        lines = "".join(f'<text class="lbl" x="10" y="{100 + i}">all 8 pass</text>' for i in range((n - 7) // 3))
+        return GOOD.replace("</svg>", lines + "</svg>")          # the good figure holds 7 words
+
+    def test_a_figure_of_forty_words_gets_no_warning(self):
+        self.draw(self.words(40))
+        code, out = self.check()
+        for kind in ("label-long", "words-many", "words-few"):
+            self.assertNotIn(kind, out)
+
+    def test_a_figure_that_only_names_its_parts_is_a_warning(self):
         self.draw()
         code, out = self.check()
-        self.assertNotIn("label-long", out)
-        self.assertNotIn("words-many", out)
+        self.assertIn("WARN fig-1: words-few", out)
+        self.assertEqual(code, 0, out)
 
-    def test_a_label_of_more_than_seven_words_is_a_warning(self):
-        self.draw(GOOD.replace(">all 8 pass<", ">all 8 pass and all 8 pass and all<"))
+    def test_a_figure_that_draws_a_number_may_hold_few_words(self):
+        self.draw(GOOD.replace('width="42" height="20" rx="4"', 'width="42" height="20" rx="4" data-value="3" data-of="8"'))
+        self.assertNotIn("words-few", self.check()[1])
+
+    def test_a_line_of_more_than_ten_words_is_a_warning(self):
+        self.draw(GOOD.replace(">all 8 pass<", ">all 8 pass and all 8 pass and all 8 pass<"))
         code, out = self.check()
         self.assertIn("WARN fig-1: label-long", out)
-        self.assertIn("9 words", out)
+        self.assertIn("11 words", out)
 
-    def test_more_than_twenty_words_on_a_figure_is_a_warning(self):
-        more = "".join(f'<text class="lbl" x="10" y="{100 + i}">all 8 pass</text>' for i in range(7))
-        self.draw(GOOD.replace("</svg>", more + "</svg>"))
+    def test_more_than_sixty_words_on_a_figure_is_a_warning(self):
+        self.draw(self.words(64))
         code, out = self.check()
         self.assertIn("WARN fig-1: words-many", out)
         self.assertNotIn("label-long", out)
@@ -494,18 +516,12 @@ class RelativePaths(Folder):
         self.assertTrue((self.root / "shots" / "fig-1.png").exists(), out)
 
 
-class PhoneWidth(Folder):
-    def test_a_figure_drawn_wider_than_a_phone_shows_is_a_warning(self):
-        self.draw(GOOD.replace('viewBox="0 0 320 120"', 'viewBox="0 0 560 120"'))
+class Width(Folder):
+    def test_a_figure_as_wide_as_the_text_gets_no_warning(self):
+        self.draw(GOOD.replace('viewBox="0 0 320 120"', 'viewBox="0 0 720 120"'))
         code, out = self.check()
-        self.assertIn("WARN fig-1: wide-for-phone", out)
-        self.assertTrue(self.last(out).startswith("OK: nothing to fix"), out)
+        self.assertNotIn("wide", out)
         self.assertEqual(code, 0, out)
-
-    def test_a_figure_400_wide_is_no_warning(self):
-        self.draw(GOOD.replace('viewBox="0 0 320 120"', 'viewBox="0 0 400 120"'))
-        code, out = self.check()
-        self.assertNotIn("wide-for-phone", out)
 
 
 class TwoLabelsNearEachOther(Folder):
@@ -657,35 +673,30 @@ class LimitOnAShare(Folder):
 
 
 @unittest.skipUnless(HAS_BROWSER, "the playwright package is not installed")
-class SwimlaneRecipe(Folder):
-    """The swimlane recipe draws its arrows so that the check can tell a reversed one."""
+class TheExample(Folder):
+    """The whole figure in the drawing reference passes as it stands, and the check can tell when one of its arrows is reversed."""
 
-    CLAIM = "Every build goes to staging; only a build that a person has approved goes on to production."
-
-    def recipe(self):
-        shapes = (SKILLS / "draw-figures/references/svg-shapes.md").read_text()
-        block = re.search(r"### Swimlane\n.*?```xml\n(.*?)```", shapes, re.S).group(1)
+    def example(self):
+        ref = (SKILLS / "draw-figures/references/figure-file.md").read_text()
+        block = re.search(r"```xml\n(.*?)```", ref, re.S).group(1)
         return block[block.find("<svg"):block.rindex("</svg>") + 6]
 
-    def draw_recipe(self, svg):
-        self.text.write_text("# Title\n\nThe figure is drawn with these labels: pipeline; person; build; staging; approved; production.\n\n"
-                             f"Figure: {self.CLAIM}\n")
-        self.draw(svg, f"# Figure brief: text.md\n\n## fig-1\nclaim: {self.CLAIM}\nshape: swimlane\n"
-                       "data: pipeline; person; build; staging; approved; production (text.md:3)\nconstraints:\n")
+    def draw_example(self, svg):
+        claim = " ".join(re.search(r'aria-label="([^"]*)"', svg).group(1).split())
+        self.text.write_text(f"# Title\n\nSome text.\n\nFigure: {claim}\n")
+        self.draw(svg, None)
+        return run(F, "check", self.text)
 
-    def test_the_recipe_as_it_stands_passes_with_its_arrows_checked(self):
-        self.draw_recipe(self.recipe())
-        code, out = run(F, "check", self.text)
+    def test_it_passes_with_its_arrows_checked_and_no_warning(self):
+        code, out = self.draw_example(self.example())
         self.assertIn(", sizes measured.", out)
-        self.assertNotIn("manifest-", out)
+        self.assertNotIn("WARN", out)
         self.assertEqual(code, 0, out)
 
-    def test_a_reversed_arrow_in_the_recipe_is_a_problem(self):
-        svg = self.recipe()
-        first = re.search(r'<path d="M([\d.]+) ([\d.]+) H([\d.]+)"([^>]*)/>', svg)
-        self.assertIn("marker-end", first.group(4), "the recipe's first edge carries its head as marker-end")
-        x1, y, x2, rest = first.groups()
-        self.draw_recipe(svg.replace(first.group(0), f'<path d="M{x2} {y} H{x1}"{rest}/>'))   # drawn from staging back to build
-        code, out = run(F, "check", self.text)
+    def test_a_reversed_arrow_is_a_problem(self):
+        svg = self.example()
+        first = re.search(r'<line class="edge" x1="(\d+)" y1="(\d+)" x2="(\d+)" y2="(\d+)"', svg)
+        x1, y1, x2, y2 = first.groups()
+        code, out = self.draw_example(svg.replace(first.group(0), f'<line class="edge" x1="{x2}" y1="{y2}" x2="{x1}" y2="{y1}"'))
         self.assertIn("PROBLEM fig-1: manifest-edge-mismatch", out)
         self.assertEqual(code, 1, out)
