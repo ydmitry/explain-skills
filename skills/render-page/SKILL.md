@@ -70,7 +70,7 @@ The measured part needs the `playwright` package. Without it the last line says 
 
 **A figure is shown at the size it was drawn, never larger.** On a narrow screen it shrinks to four fifths of that size and then scrolls sideways inside its own frame, so its labels stay readable and the page itself never scrolls sideways.
 
-A figure about 400 units wide or less shows whole on a phone. **The check warns of a figure that is cut off on a 390 px screen:** a line `WARN figure-cut-off`, counted as a warning in the last line. Have it redrawn narrower with `draw-figures`, or say in your report that the page is not read on a phone.
+A figure about 400 units wide or less shows whole on a phone. **The check notes a figure that a 390 px screen cuts off:** a line `NOTE figure-cut-off`. Leave it as it is, unless the request says that the page is read on phones: then have it redrawn 400 wide with `draw-figures`.
 
 ## The look of the page
 

@@ -43,7 +43,7 @@ Figure: Before the guard 60% of the runs were covered, after it 95%.
 **If you are your tool's small, fast model and it can start a subagent on the next model up, that subagent draws,** however few the figures are: in Claude Code, Haiku hands to Sonnet. Follow `references/figure-agent.md` in place of these steps. A larger model draws itself.
 
 1. **`FIGS marks TEXT`** lists the marks and the file each one gets: `figures/<name of the text>/fig-1.svg` beside the text, numbered in the order of the marks.
-2. **Draw each figure as one SVG file** that gets its mark's claim across to a reader. How it looks is yours: the picture, the layout, the colours, and how much it says.
+2. **Draw each figure as one SVG file** that gets its mark's claim across to a reader. How it looks is yours: the picture, the layout, the colours, and how much it says. **Show before you say:** a part of the claim that people know a picture for is drawn as that picture (a clock for a time that changes, a gate for what is kept out, a queue for what waits), and the words say what the picture cannot.
 3. **`FIGS check TEXT`** until its last line starts with `OK`. Each finding says what is wrong. Fix a line that starts `WARN` too, or say why it stays.
 4. **`FIGS preview TEXT`** writes a picture of each figure and prints where. Look at each one once: does it get the claim across, and is everything on it true?
 5. **`FIGS place TEXT`** finishes the files and writes an image line above each mark.
@@ -58,7 +58,7 @@ Figure: Before the guard 60% of the runs were covered, after it 95%.
 
 `place` writes the rest: the mark's sentence as the accessible name, the size, and ids that no other figure of the page shares. When you change a mark, run `place` again.
 
-**A text mainly read on a phone gets figures 400 wide or less:** a page scrolls a wider one sideways there.
+**Draw 720 wide, for a page too.** On a phone a page shrinks such a figure and scrolls it sideways, which is fine. Only when the request says that the text is read on phones, draw 400 wide.
 
 Where an image file is needed, as in a chat message or an issue tracker, use the pictures that `preview` writes. They are saved at twice the drawn size, so give the drawn width where the place lets you set one, as GitHub does with `<img width="720">`.
 
