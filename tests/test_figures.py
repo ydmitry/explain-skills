@@ -120,11 +120,20 @@ class Check(Folder):
         self.assertEqual(code, 1)
         self.assertIn("PROBLEM fig-1: not-drawn", out)
 
-    def test_a_label_that_is_not_the_marks_sentence_is_a_problem(self):
-        self.draw(GOOD.replace("after it all 8 pass.", "then all pass."))
+    def test_what_place_writes_is_no_finding(self):
+        """The sentence, the id, the role, the namespace, the size and names of its own: for a figure that reads tokens too."""
+        self.draw(GOOD.replace("after it all 8 pass.", "then all pass.").replace(' xmlns="http://www.w3.org/2000/svg"', ' width="640" height="240"')
+                  .replace(' role="img"', "").replace(' id="fig-1"', "").replace("#fig-1 .lbl", ".lbl").replace('<rect x="184"', '<rect id="after" x="184"'))
         code, out = self.check()
-        self.assertIn("PROBLEM fig-1: label-differs", out)
-        self.assertEqual(code, 1)
+        self.assertNotRegex(out, "PROBLEM|WARN")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(run(F, "place", self.text)[0], 0)
+        svg = (self.figs / "fig-1.svg").read_text()
+        for piece in ('xmlns="http://www.w3.org/2000/svg"', 'id="fig-1"', 'role="img"', f'aria-label="{CLAIM}"', 'width="320" height="120"',
+                      "#fig-1 .lbl {", 'id="fig-1-after"', "<style data-tokens"):
+            self.assertIn(piece, svg)
+        self.assertNotIn("data-ground", svg)
+        self.assertNotIn("data-own", svg)
 
     def test_a_typed_colour_is_a_problem(self):
         for bad in ('style="fill:#3f7d5c"', 'fill="green"', 'style="stroke: rgb(1,2,3)"'):
@@ -154,17 +163,6 @@ class Check(Folder):
             self.draw(GOOD.replace('style="fill:var(--ok)"', good))
             code, out = self.check()
             self.assertNotIn("raw-color", out, good)
-
-    def test_an_id_without_the_figures_id_is_a_problem(self):
-        self.draw(GOOD.replace('<rect x="184"', '<rect id="after" x="184"'))
-        code, out = self.check()
-        self.assertIn("PROBLEM fig-1: unscoped-id", out)
-        self.assertIn("after", out)
-
-    def test_a_selector_without_the_figures_id_is_a_problem(self):
-        self.draw(GOOD.replace("#fig-1 .lbl", ".lbl"))
-        code, out = self.check()
-        self.assertIn("PROBLEM fig-1: unscoped-style", out)
 
     def test_a_media_query_in_the_figure_is_a_problem(self):
         self.draw(GOOD.replace("#fig-1 .lbl { font-size: 12px; }",
@@ -255,17 +253,6 @@ class Check(Folder):
         code, out = self.check()
         self.assertIn("PROBLEM fig-1: text-too-small", out)
         self.assertIn("PROBLEM fig-1: too-wide", out)
-
-    def test_a_typed_size_is_a_problem(self):
-        self.draw(GOOD.replace('viewBox="0 0 320 120"', 'viewBox="0 0 320 120" width="640" height="240"'))
-        code, out = self.check()
-        self.assertIn("PROBLEM fig-1: typed-size", out)
-
-    def test_a_missing_namespace_and_role_are_problems(self):
-        self.draw(GOOD.replace(' xmlns="http://www.w3.org/2000/svg"', "").replace(' role="img"', ""))
-        code, out = self.check()
-        self.assertIn("PROBLEM fig-1: no-xmlns", out)
-        self.assertIn("PROBLEM fig-1: a11y-missing", out)
 
     def test_a_figure_file_with_no_mark_is_a_problem(self):
         self.draw()
@@ -498,13 +485,13 @@ class TwoLabelsNearEachOther(Folder):
         self.draw(self.NEAR)
         code, out = run(F, "check", self.text)
         self.assertNotIn("split-label", out)
-        self.assertIn("WARN fig-1: text-collision", out)
+        self.assertIn("NOTE fig-1: text-collision", out)
         self.assertIn("move", out)
 
-    def test_two_lines_on_one_x_are_still_a_split_label(self):
+    def test_two_lines_on_one_x_are_no_warning(self):
         self.draw(self.NEAR.replace('x="27" y="103"', 'x="24" y="103"'))
         code, out = run(F, "check", self.text)
-        self.assertIn("WARN fig-1: split-label", out)
+        self.assertNotRegex(out, "PROBLEM|WARN")
 
 
 class DrawnValues(Folder):
@@ -755,8 +742,10 @@ class DrawnFreely(Folder):
             page = browser.new_page(color_scheme="dark")
             page.goto(page_file.as_uri())
             got = page.evaluate("[...document.querySelectorAll('.fig text')].map(t => [getComputedStyle(t).fill, getComputedStyle(t).fontFamily])")
+            frame = page.evaluate("getComputedStyle(document.querySelector('.fig')).backgroundColor")
             browser.close()
         self.assertEqual([g[0] for g in got], ["rgb(255, 255, 255)", "rgb(31, 35, 40)"])
+        self.assertEqual(frame, "rgb(255, 255, 255)", "the frame around a white card is white too")
         self.assertIn("Helvetica", got[0][1])
         deck = (SKILLS / "render-presentation/assets/deck.html").read_text()
         self.assertIn(".fig svg:not([data-own]) text", deck)

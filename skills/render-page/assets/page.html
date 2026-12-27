@@ -80,6 +80,7 @@
   figure { margin: 26px 0 28px; }
   .fig { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; }
   .fig svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+  .fig:has(> svg[data-own]) { background: #ffffff; }
   .fig svg:not([data-own]) { font-family: var(--font-body); }
   .fig svg:not([data-own]) text { fill: var(--text); }
   figcaption { margin: 0 2px 10px; font-size: 15px; line-height: 1.45; font-weight: 600; color: var(--text); }
