@@ -5,7 +5,7 @@ A line `Figure: <one sentence>` that stands as a paragraph of its own marks a fi
 drawn as fig-N.svg in the figures folder: figures/<name of the text>/ beside the text, or DIR.
 
   marks    list the marks and the file each one gets; the last line says how many there are and how many are drawn
-  brief    write brief.md into the figures folder, a block for each mark; fill it before drawing
+  brief    write brief.md into the figures folder, a block for each mark: the hand-over when another agent draws
   check    read the source of every figure and, when the playwright package is installed, measure the drawn
            boxes in a headless browser. One line per finding: PROBLEM blocks, WARN is fixed or its reason
            given, NOTE is advice. The last line starts with `OK` when there is nothing to fix and
@@ -31,12 +31,12 @@ HERE = Path(__file__).resolve().parent
 SVG_NS = "http://www.w3.org/2000/svg"
 XLINK = "{http://www.w3.org/1999/xlink}href"
 MAX_WIDTH = 720    # a page's text column: one viewBox unit is one CSS pixel at full size
-PHONE_WIDTH = 400  # a page shrinks a figure to four fifths and then scrolls it: 400 x 0.8 fits a phone's column
 MIN_FONT = 12      # units; a page shows a figure down to four fifths of its size, and 12 x 0.8 stays above 9.5 pixels
 SHRINK = 0.8       # so the figures are measured at that size
 MIN_CLAIM = 4      # words; a shorter mark names a medium and states no claim
-MAX_LABEL = 7      # words in one label, and
-MAX_WORDS = 20     # words on a whole figure: house style, from the figures picked in a blind look; a label is scanned
+MAX_LINE = 10      # words on one line of a label, and words on a whole figure: house style, from the figures
+MIN_WORDS = 20     # that one reader picked in a blind look at 23 pairs: those of 23 to 88 words mostly won over
+MAX_WORDS = 60     # those of about 13 (the median of the winners was 42), and the two fullest, of 89 and 97, lost
 MARK = re.compile(r"Figure:\s+(\S.*?)\s*$")
 IMAGE = re.compile(r"!\[.*\]\(\s*<?([^()<>]+?)>?\s*\)\s*$")
 ROOT = re.compile(r"<svg\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>")
@@ -132,7 +132,7 @@ def brief(a) -> int:
         lines = path.read_text().rstrip("\n").split("\n")
     else:
         lines = [f"# Figure brief: {a.text.name}", "", f"text: {a.text}",
-                 "canvas: one or two widths for all the figures, 720 at most, 400 or less to show whole on a phone; each height from its content",
+                 "canvas: 720 wide, or 400 for a text mainly read on a phone; each height from its content",
                  "palette: what each colour means in every figure, for example --ok pass, --error fail, --muted the state before"]
     for m in marks:
         heads = [i for i, line in enumerate(lines) if re.match(rf"##\s+{m['id']}\s*$", line)]
@@ -362,10 +362,6 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
     else:
         if box[0] > MAX_WIDTH:
             problem("too-wide", f"the viewBox is {box[0]:g} wide; {MAX_WIDTH} at most")
-        elif box[0] > PHONE_WIDTH:
-            out.append(("WARN", fid, "wide-for-phone", f"the viewBox is {box[0]:g} wide: on a phone a page shows a figure wider than "
-                        f"{PHONE_WIDTH} cut off until it is scrolled sideways; draw it {PHONE_WIDTH} wide or less with its bands stacked, "
-                        "or say that the text is not read on a phone"))
         for attr, want in (("width", box[0]), ("height", box[1])):
             if root.get(attr) is not None and number(root.get(attr)) != want:
                 problem("typed-size", f'{attr}="{root.get(attr)}"; leave width and height to `place`')
@@ -376,7 +372,7 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
     if root.get("id") != fid:
         problem("id-differs", f'the root has id="{root.get("id")}"; it is {fid}')
 
-    ids, refs, css_rules, decls, shown = [], [], [], [], []
+    ids, refs, css_rules, decls, shown, lines = [], [], [], [], [], []
     for el in root.iter():
         tag = local(el.tag)
         if tag in BANNED:
@@ -387,6 +383,14 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
             continue
         if tag in ("text", "title", "desc"):
             shown.append(" ".join(el.itertext()))
+        if tag == "text":
+            lines.append(el.text or "")
+            for part in el:                      # a <tspan> that moves down starts a new line of the label
+                more = "".join(part.itertext()) + (part.tail or "")
+                if part.get("dy") or part.get("y"):
+                    lines.append(more)
+                else:
+                    lines[-1] += more
         if el is not root and el.get("id") is not None:
             ids.append(el.get("id"))
         for key, value in el.attrib.items():
@@ -456,18 +460,21 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
         if missing:
             problem("value-not-drawn", f"the brief's data has {', '.join(missing)} and the figure does not show it "
                     '(a number outside parentheses on the data line is a value to draw: write "the top row", not "row 1")')
-    counts = [len(label.split()) for label in shown]
-    for label, n in zip(shown, counts):
-        if n > MAX_LABEL:
-            out.append(("WARN", fid, "label-long", f'"{" ".join(label.split())[:60]}" is {n} words; {MAX_LABEL} at most: a label is '
-                        "scanned, not read, so shorten it or leave the sentence to the text"))
-    if sum(counts) > MAX_WORDS:
-        out.append(("WARN", fid, "words-many", f"the figure holds {sum(counts)} words; about {MAX_WORDS} at most: keep the ones a "
-                    "reader takes in at a look"))
+    for line in lines:
+        if len(line.split()) > MAX_LINE:
+            out.append(("WARN", fid, "label-long", f'"{" ".join(line.split())[:60]}" is {len(line.split())} words; {MAX_LINE} at most on '
+                        "one line: shorten it, or give it a second line"))
+    total = sum(len(label.split()) for label in shown)
+    if total > MAX_WORDS:
+        out.append(("WARN", fid, "words-many", f"the figure holds {total} words; about {MAX_WORDS} at most: take out the parts "
+                    "that the claim does not need"))
+    elif total < MIN_WORDS and not any(el.get("data-value") for el in root.iter()):   # a drawn number explains itself
+        out.append(("WARN", fid, "words-few", f"the figure holds {total} words: it may only name its parts; say in each what happens there"))
     if words - allowed_w:
-        problem("new-words", f"neither the text nor the brief has: {', '.join(sorted(words - allowed_w))}")
+        out.append(("NOTE", fid, "new-words", f"the text does not have: {', '.join(sorted(words - allowed_w))}. A plain word that explains is "
+                    "fine; a name, a piece of code or a fact is not"))
     if numbers - allowed_n:
-        problem("new-numbers", f"neither the text nor the brief has: {', '.join(sorted(numbers - allowed_n))}")
+        problem("new-numbers", f"neither the text nor a brief has: {', '.join(sorted(numbers - allowed_n))}")
     for tier, kind, detail in value_findings(root, allowed_n, (block or {}).get("shape", "").strip().strip("`")):
         out.append((tier, fid, kind, detail))
     return out
@@ -483,11 +490,8 @@ def source_check(a):
         if len(m["claim"].split()) < MIN_CLAIM:
             found.append(("PROBLEM", "", "mark-too-short", f'line {m["line"]}: "{m["claim"]}" states no claim; write the sentence the figure shows'))
     blocks = None
-    if marks:
-        if (a.figures / "brief.md").exists():
-            blocks = read_brief(a.figures / "brief.md")
-        else:
-            found.append(("PROBLEM", "", "brief-missing", f"no brief.md in {a.figures}: run `brief`, fill it, then draw"))
+    if marks and (a.figures / "brief.md").exists():
+        blocks = read_brief(a.figures / "brief.md")
     text_tokens = tokens(text)
     for m in marks:
         path = a.figures / f"{m['id']}.svg"
