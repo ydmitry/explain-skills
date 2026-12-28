@@ -12,6 +12,7 @@ drawn as fig-N.svg in the figures folder: figures/<name of the text>/ beside the
            with `FIX` and the number of problems otherwise, then says how many warnings there are
            and whether the sizes were measured. Exit 0 when there is no problem. --no-measure
            skips the browser.
+  look     look FILE.svg: measure one figure and write its picture beside it, FILE.png
   preview  write a picture of each figure for a light and a dark screen into --out DIR (a new folder of the
            system's temporary folder by default), and preview.html to open in a browser
   place    finish the files (the mark's sentence as the label, the size, ids of their own, a light ground; or the
@@ -31,7 +32,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SVG_NS = "http://www.w3.org/2000/svg"
 XLINK = "{http://www.w3.org/1999/xlink}href"
-MAX_WIDTH = 720    # a page's text column: one viewBox unit is one CSS pixel at full size
+MAX_WORDS = 90     # on one figure: a fuller one is work to read
+MAX_WIDTH = 760    # a page's text column: one viewBox unit is one CSS pixel at full size
 MIN_FONT = 12      # units; a page shows a figure down to four fifths of its size, and 12 x 0.8 stays above 9.5 pixels
 SHRINK = 0.8       # so the figures are measured at that size
 MIN_CLAIM = 4      # words; a shorter mark names a medium and states no claim
@@ -505,14 +507,23 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
     for el in plain_numbers:                # worked out from the text's numbers, and it says how
         said = " ".join("".join(el.itertext()).split())
         allowed_n = allowed_n | tokens(said)[1]
+        if el.get("data-from").strip().lower().startswith("example"):
+            if not re.search(r"\bexample|\be\.g\.", " ".join(shown), re.I):
+                problem("unnamed-example", f'"{said}" is an example value: write the word "example" where the reader sees it')
+            continue
         out.append(("NOTE", fid, "worked-out", f'"{said}" from {el.get("data-from")}: work it out once more'))
     allowed_n = allowed_n | order_or_axis(labels)
-    if words - allowed_w:
-        out.append(("NOTE", fid, "new-words", f"the text does not have: {', '.join(sorted(words - allowed_w))}. A plain word that explains is "
-                    "fine; a name, a piece of code or a fact is not"))
+    said = sum(len(t.split()) for t, _, _ in labels)
+    if free and said > MAX_WORDS:
+        out.append(("WARN", fid, "too-full", f"{said} words; {MAX_WORDS} at most. Take out what the drawing already shows, a case that the "
+                    "claim does not name, a second example"))
+    named = {t for t in re.findall(r"[A-Za-z_][\w.]*\(\)|\w+_\w+|\b[a-z]+[A-Z]\w*|\w+::\w+", " ".join(shown))}
+    named = sorted(t for t in named if tokens(t)[0] - allowed_w)
+    if named:
+        out.append(("NOTE", fid, "new-names", f"the text does not have: {', '.join(named)}. Is each one real?"))
     if numbers - allowed_n:
-        problem("new-numbers", f"the text does not have: {', '.join(sorted(numbers - allowed_n))}. Write the text's number; one worked out "
-                'from the text\'s numbers says how on its label: <text data-from="8 minus 3">')
+        out.append(("WARN" if free else "PROBLEM", fid, "new-numbers", f"the text does not have: {', '.join(sorted(numbers - allowed_n))}. A picked example "
+                    "may stay when nobody can take it for a measurement; else write the text's number"))
     for tier, kind, detail in value_findings(root, allowed_n, (block or {}).get("shape", "").strip().strip("`")):
         out.append((tier, fid, kind, detail))
     return out
@@ -668,6 +679,49 @@ def check(a) -> int:
     return 1 if problems else 0
 
 
+def look(a) -> int:
+    """One SVG file as a reader will see it on a white page: its faults of drawing, and its picture beside it."""
+    svg = a.text.read_text()
+    try:
+        root = ET.fromstring(svg)
+    except ET.ParseError as exc:
+        print(f"- not-xml: {exc}. A label needs &amp; for & and &lt; for <, and every tag closes")
+        return 1
+    box = view_box(root)
+    if not box:
+        print('- no-viewbox: the root needs viewBox="0 0 W H"')
+        return 1
+    faults = []
+    names = sorted(set(re.findall(r"var\(\s*(--[\w-]+)", svg)) - set(re.findall(r"(--[\w-]+)\s*:", svg)))
+    if names:
+        faults.append(f"undefined-colour: {', '.join(names)} is defined nowhere, so it shows black. Write the colour itself")
+    if "font-family" not in svg:
+        faults.append('no-font: set font-family="system-ui, sans-serif" on the root')
+    said = sum(len(" ".join(el.itertext()).split()) for el in root.iter() if local(el.tag) == "text")
+    if said > MAX_WORDS:
+        faults.append(f"too-full: {said} words, {MAX_WORDS} at most. Take out what the drawing already shows")
+    js, png = (HERE / "svg_geom_lint.js").read_text(), a.text.with_suffix(".png")
+    page_html = ("<!doctype html><meta charset=utf-8><style>body{margin:0;background:#fff}.fig{width:%gpx}.fig svg{display:block;width:100%%;height:auto}</style>"
+                 '<div class="fig">%s</div>') % (min(box[0], MAX_WIDTH), re.sub(r"^\s*<\?xml[^>]*\?>\s*", "", svg))
+
+    def shoot(page):
+        page.set_content(page_html)
+        page.locator(".fig").first.screenshot(path=str(png))
+        return page.evaluate(js)
+
+    result, why = in_browser([], shoot)
+    if result is None:
+        print("\n".join("- " + f for f in faults))
+        print(f"NOTE no picture: {why}")
+        return 0
+    for f in result:
+        if f.get("tier") in ("error", "warn") and f.get("type") not in ("split-label", "manifest-missing", "dead-canvas", "zone-invisible", "text-too-small"):
+            f.pop("svg", None), f.pop("tier", None)
+            faults.append(f"{f.pop('type', '')}: {json.dumps(f, ensure_ascii=False)}")
+    print("\n".join("- " + f for f in faults) + ("\n" if faults else "") + f"{plural(len(faults), 'possible fault')}. The picture: {png}")
+    return 0
+
+
 def preview(a) -> int:
     marks, found, drawn = source_check(a)
     if not drawn:
@@ -743,6 +797,8 @@ def place(a) -> int:
 
 def list_marks(a) -> int:
     marks = read_marks(a.text.read_text())
+    if marks:
+        a.figures.mkdir(parents=True, exist_ok=True)
     drawn = 0
     for m in marks:
         path = a.figures / f"{m['id']}.svg"
@@ -766,7 +822,7 @@ def last_line(problems: int, checked: str, warnings: int = 0) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, fn in (("marks", list_marks), ("brief", brief), ("check", check), ("preview", preview), ("place", place)):
+    for name, fn in (("marks", list_marks), ("brief", brief), ("check", check), ("look", look), ("preview", preview), ("place", place)):
         p = sub.add_parser(name)
         p.add_argument("text", type=Path)
         p.add_argument("--figures", type=Path, help="the figures folder, if not figures/<name of the text>/ beside the text")

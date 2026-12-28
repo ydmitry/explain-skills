@@ -5,16 +5,18 @@ description: Use while writing a text that states a claim whose structure is the
 
 # draw-figures
 
-A figure is for a claim whose structure is the point: a before and an after, a threshold, a part of a whole, a flow. The reader sees the shape before reading a word of it. Where structure adds nothing, a sentence or a table says it better.
+**Were you asked to draw one figure into one SVG file, with a request that begins "Use no skill for this"? Then stop reading here** and do what the request says.
 
-**The text owns every fact.** A figure is marked in the text by a line that states its claim, and that line is read with the rest of the text. Every number, name and fact in the drawing stands in the text; the plain words that explain them may be the figure's own.
+A figure explains a claim whose structure is the point: a before and an after, a threshold, a part of a whole, a flow. The reader follows it on the drawing, step by step or side by side, and understands more than the sentence told them. Where structure adds nothing, a sentence or a table says it better.
+
+**A figure is marked in the text by a line that states its claim,** and that line is read with the rest of the text.
 
 ## Which claims get a figure
 
 Go through the text claim by claim. **A claim gets a figure only when both tests hold:**
 
 - **Contrast:** you can name the state the claim asserts and a concretely different state it rules out: the before, the failure, the other option. With no second state there is nothing to draw.
-- **Structure:** with every label deleted, the drawing would still argue the claim. When only the labels would carry it, write a table or a list.
+- **Structure:** the claim has parts that stand in some relation: before and after, side by side, inside, one leading to the next. When the parts are only a list, write a table or a list.
 
 Results and limits are easy to pass over: a row of a results table can hide a gap or a split, and a stated limit is often a threshold.
 
@@ -40,31 +42,35 @@ Figure: Before the guard 60% of the runs were covered, after it 95%.
 
 `FIGS` is `python3 ${CLAUDE_SKILL_DIR}/scripts/figures.py`, and `TEXT` is the Markdown file.
 
-**If you are your tool's small, fast model and it can start a subagent on the next model up, that subagent draws,** however few the figures are: in Claude Code, Haiku hands to Sonnet. Follow `references/figure-agent.md` in place of these steps. A larger model draws itself.
-
 1. **`FIGS marks TEXT`** lists the marks and the file each one gets: `figures/<name of the text>/fig-1.svg` beside the text, numbered in the order of the marks.
-2. **Draw each figure as one SVG file** that gets its mark's claim across to a reader. How it looks is yours: the picture, the layout, the colours, and how much it says. **Show before you say:** a part of the claim that people know a picture for is drawn as that picture (a clock for a time that changes, a gate for what is kept out, a queue for what waits), and the words say what the picture cannot.
-3. **`FIGS check TEXT`** until its last line starts with `OK`. Each finding says what is wrong. Fix a line that starts `WARN` too, or say why it stays.
-4. **`FIGS preview TEXT`** writes a picture of each figure and prints where. Look at each one once: does it get the claim across, and is everything on it true?
+2. **For each mark start one fresh agent on your own model,** several at once when there are several, with the request below and nothing else. Fill in the three names and the claim, and add no advice. It is not told how to draw, on purpose: in the maintainer's comparisons no set of drawing rules reliably did better than a plain request, and most did worse.
+
+   ```text
+   Use no skill for this: all you need is in this message. The file <TEXT> holds a text. This is a claim of the text: "<CLAIM>". Draw a figure that gets this claim across to a reader, as one SVG file, <FILE>. When it is drawn, run `python3 <SKILL>/scripts/figures.py look <FILE>`: it lists possible faults, such as labels that overlap, and writes a picture beside the file. Look at the picture the way the reader will see it, mend what is wrong or unclear, and look again. The figure is shown under its text in a column 760 px wide, on a white page. Do not change <TEXT>. When you are done, reply with the path of the figure file.
+   ```
+
+   With no way to start an agent, do what the request says yourself.
+3. **`FIGS check TEXT`** until its last line starts with `OK`. Mend only what a finding names, in the file, and leave the rest of the drawing as it is. Give the reason for a `WARN` that stays.
+4. **`FIGS preview TEXT`** writes a picture of each figure and prints where. Look at each one: is everything on it true to the text? Mend what is false, and nothing else.
 5. **`FIGS place TEXT`** finishes the files and writes an image line above each mark.
 
 ## What is fixed
 
 **Three things hold for every figure, however it looks:**
 
-- **Its facts come from the text.** Every number, name and piece of code on it is copied from there; the words that explain them may be your own. The check stops at a number that the text lacks. A number worked out from the text's numbers says how on its label: `<text data-from="17 October minus 2 May">168 days</text>`. If the figure needs a fact the text lacks, add it to the text first.
-- **It is one file that stands alone,** with a `viewBox` 720 wide or less and labels of 12 units or more: no script, `foreignObject`, animation, `@` rule in its styles, or link to another file.
+- **It states nothing false.** What the text measured, named or wrote stands on it as the text has it; the explaining may be in other words. The check warns about a number that the text lacks. A picked one that only makes the case concrete may stay when nobody can take it for a measurement; else write "example" beside it, or the text's own number.
+- **It is one file that stands alone,** with a `viewBox` 760 wide or less and labels of 12 units or more: no script, `foreignObject`, animation, `@` rule in its styles, or link to another file.
 - **It is drawn for a light ground.** `place` puts a white card behind it, so it also reads on a dark screen.
 
 `place` writes the rest: the mark's sentence as the accessible name, the size, and ids that no other figure of the page shares. When you change a mark, run `place` again.
 
-**Draw 720 wide, for a page too.** On a phone a page shrinks such a figure and scrolls it sideways, which is fine. Only when the request says that the text is read on phones, draw 400 wide.
+**A figure is up to 760 wide, for a page too.** On a phone a page shrinks such a figure and scrolls it sideways, which is fine. Only when the request says that the text is read on phones, put "400 px wide" in place of "760 px wide" into the request.
 
 Where an image file is needed, as in a chat message or an issue tracker, use the pictures that `preview` writes. They are saved at twice the drawn size, so give the drawn width where the place lets you set one, as GitHub does with `<img width="720">`.
 
 ## What a clean check does not show
 
-A last line that starts with `OK` means that each mark has a figure, no label holds a number the text lacks, nothing measured collides or leaves the canvas, and a shape that carries its number (`data-value`) is drawn in proportion to it.
+A last line that starts with `OK` means that each mark has a figure, nothing measured collides or leaves the canvas, and a shape that carries its number (`data-value`) is drawn in proportion to it.
 
 **It does not show that the figure gets its claim across, or that its own words are true.** Only the look at the picture does.
 

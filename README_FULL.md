@@ -108,16 +108,26 @@ It has no script. A review asks whether the text is right; this asks whether a r
 
 ## draw-figures
 
-**A figure is for a claim whose structure is the point, and the text owns every fact in it.** A line `Figure:` with one sentence marks the figure in the text. The two readers read that sentence with the rest, and on the page it stands above the figure.
+**A figure is for a claim whose structure is the point.** A line `Figure:` with one sentence marks the figure in the text. The two readers read that sentence with the rest, and on the page it stands above the figure.
 
-The skill says which claims get a figure: there must be a second state to contrast, and the drawing must still argue the claim with its labels deleted. How the figure looks is left to the model: in two blind rounds, one reader picked the figure drawn by the skill's own rules 10 times and the figure the same model drew without them 24 times.
+The skill says which claims get a figure: there must be a second state to contrast, and the claim must have parts that stand in some relation. **It does not say how to draw.** A fresh agent on the same model gets the sentence, the text and a plain request. It looks at the picture of its drawing once more and mends it, and the skill then checks the file and puts it in place.
+
+**That is what the comparisons left.** Skill against no skill, the same model on both sides, on sentences that no version was tuned on. Opus picked one of two unnamed drawings, twice a pair, with two different questions:
+
+| Drawn by | The rules of v1.5.3 | This version |
+|---|---|---|
+| Haiku | 4 to 23, 7 undecided | 13 to 8, 4 undecided |
+| Sonnet | 2 to 28, 4 undecided | 10 to 8, 7 undecided |
+| Opus | 12 to 14, 8 undecided | 9 to 2, 3 undecided |
+
+The first column was judged with one question only, on 34 other sentences. The second has 25 sentences, 14 for Opus. So this version is about level with no skill, and not shown to be better. On the way six versions with advice on drawing were judged with both questions, on 17 practice sentences, and none led with both questions on both Haiku and Sonnet. In both columns one person's taste is behind one of the questions; no person judged the second.
 
 A figure is one SVG file on a light ground, so it reads the same on a light and a dark screen. A figure that names no colour and reads the tokens of `assets/tokens.css` turns dark with the page.
 
 It ships `scripts/figures.py`:
 
-- `brief` writes a plan with a block for each mark, for when another agent draws the figures.
-- `check` stops at a number that the text lacks and at anything that keeps the file from standing alone. It lists the words that the text lacks, for you to read once. With `playwright` it also measures: labels that collide, a box that leaves the canvas, an arrow that lands on nothing.
+- `look` draws one file as a reader will see it and lists its faults: labels that collide, colours that are defined nowhere, more than 90 words. The agent that draws uses it.
+- `check` stops at anything that keeps the file from standing alone. It warns about a number that the text lacks, and lists code and names that the text lacks. With `playwright` it also measures: labels that collide, a box that leaves the canvas, an arrow that lands on nothing.
 - `preview` writes a picture of each figure. `place` gives each file its sentence, its size and ids of its own, and writes an image line into the text.
 
 ## render-page
@@ -261,7 +271,8 @@ The limits: one model as reader and judge, 12 write-ups of four synthetic sessio
 | A count of statements with no source is stable | No: two readings of one text differed as much as planted sentences moved it. This is why "no source" does not block. | an earlier prompt |
 | `keep-sources` | Not measured here. | |
 | `render-page`: code with hints | On seven tasks about real code, two sessions each, all 35 blocks of source code of five lines or more had hints or were a diff, a command or a pair, against none of 5 on the version before. 263 of 269 numbered lines were letter for letter the lines the label named. A model reader called 1 of 103 hints false and could not settle 10. On a phone every hint stood on one screen with its line, against 10 of 32 before. No person was timed. | Sonnet writes, Opus reads, 2026-12-26 |
-| `draw-figures`, the rest of `render-page` | Not measured. Their scripts have tests, and each was tried once by its author on one text. | |
+| `draw-figures`: the figures against those with no skill | About level: 149 of 256 answers picked the skill's figure. | Haiku, Sonnet and Opus draw, Opus judges, 2026-12-28 |
+| `draw-figures`: which claims get a figure; the rest of `render-page` | Not measured. Their scripts have tests, and each was tried once by its author on one text. | |
 | `slide-writing`: each slide continues the one before | On eight texts, three decks each, a model reader called 14 of 73 boundaries between key slides a new start, against 27 of 72 before the rule, and picked the new key slides in 41 of 48 blind pairs. 12 of 187 titles said something the text does not, against 8 of 171. The wording without the warning: 22 of 71 new starts, 4 of 196 such titles. No person read a card. | Haiku writes, Sonnet reads, 2026-11-30 |
 | `slide-writing`, `render-presentation`, `present-well` | Not compared with no skill. On eight tasks a small model finished 14 of 16 runs with every check clean; the failing task passed 3 of 3 after one line was added. Nothing shows that the slides help an audience. | Haiku, 2026-11-29 |
 

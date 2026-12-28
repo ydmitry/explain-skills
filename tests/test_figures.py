@@ -61,6 +61,11 @@ class Folder(unittest.TestCase):
 
 
 class Marks(Folder):
+    def test_marks_makes_the_folder_the_figures_go_into(self):
+        self.figs.rmdir()
+        run(F, "marks", self.text)
+        self.assertTrue(self.figs.is_dir())
+
     def test_marks_lists_each_mark_with_its_file(self):
         code, out = run(F, "marks", self.text)
         self.assertEqual(code, 0, out)
@@ -170,12 +175,12 @@ class Check(Folder):
         code, out = self.check()
         self.assertIn("PROBLEM fig-1: at-rule", out)
 
-    def test_a_word_the_text_does_not_have_is_listed_and_does_not_block(self):
-        self.draw(GOOD.replace(">all 8 pass<", ">all 8 pass in staging<"))
+    def test_code_the_text_does_not_have_is_listed_and_a_plain_word_is_not(self):
+        self.draw(GOOD.replace(">all 8 pass<", ">all 8 pass in staging, run_all()<"))
         code, out = self.check()
-        self.assertIn("NOTE fig-1: new-words", out)
-        self.assertIn("staging", out)
-        self.assertNotIn("pass,", out)
+        self.assertIn("NOTE fig-1: new-names", out)
+        self.assertIn("run_all()", out)
+        self.assertNotIn("staging", out)
         self.assertEqual(code, 0, out)
 
     def test_a_number_the_text_does_not_have_is_a_problem(self):
@@ -640,6 +645,32 @@ FREE = """<svg xmlns="http://www.w3.org/2000/svg" width="400" height="160" viewB
 """
 
 
+class Look(Folder):
+    """What the agent that draws sees: one file, its faults, its picture."""
+
+    def look(self, svg):
+        path = self.root / "drawing.svg"
+        path.write_text(svg)
+        return run(F, "look", path)
+
+    def test_a_file_that_does_not_parse_or_has_no_viewbox_is_named(self):
+        self.assertIn("not-xml", self.look(FREE.replace("3 of 8", "3 & 8"))[1])
+        self.assertIn("no-viewbox", self.look(FREE.replace(' viewBox="0 0 400 160"', ""))[1])
+
+    @unittest.skipUnless(HAS_BROWSER, "needs playwright")
+    def test_a_clean_file_has_no_fault_and_gets_its_picture(self):
+        code, out = self.look(FREE)
+        self.assertEqual(code, 0, out)
+        self.assertIn("0 possible faults", self.last(out))
+        self.assertTrue((self.root / "drawing.png").stat().st_size > 1000)
+
+    @unittest.skipUnless(HAS_BROWSER, "needs playwright")
+    def test_a_colour_name_that_is_defined_nowhere_a_missing_font_and_a_collision_are_faults(self):
+        self.assertIn("undefined-colour: --ok-zone", self.look(FREE.replace('fill="#e3f4ea"', 'fill="var(--ok-zone)"'))[1])
+        self.assertIn("no-font", self.look(FREE.replace('font-family="Helvetica, Arial, sans-serif" ', ""))[1])
+        self.assertIn("text-", self.look(FREE.replace('x="254" y="70"', 'x="40" y="70"'))[1])
+
+
 class DrawnFreely(Folder):
     """A figure that types its own colours is drawn as its maker likes; the script gives it what a text and a page need."""
 
@@ -684,11 +715,25 @@ class DrawnFreely(Folder):
         import xml.etree.ElementTree as ET
         self.assertEqual(ET.fromstring(self.placed()).get("aria-label"), claim)
 
-    def test_a_number_the_text_lacks_is_a_problem(self):
+    def test_a_number_the_text_lacks_is_a_warning(self):
         self.draw(FREE.replace("3 of 8 pass", "3 of 8 pass in 42 ms"), None)
         code, out = self.check()
-        self.assertIn("PROBLEM fig-1: new-numbers", out)
+        self.assertIn("WARN fig-1: new-numbers", out)
         self.assertIn("42", out)
+        self.assertEqual(code, 0, out)
+
+    def test_an_example_value_says_that_it_is_one(self):
+        svg = FREE.replace('<text class="big"', '<text data-from="example"').replace("all 8 pass", "42 pass")
+        self.draw(svg, None)
+        self.assertIn("PROBLEM fig-1: unnamed-example", self.check()[1])
+        self.draw(svg.replace("3 of 8 pass", "for example"), None)
+        self.assertNotIn("example", self.check()[1])
+
+    def test_more_words_than_a_reader_takes_in_are_a_warning(self):
+        self.draw(FREE.replace("3 of 8 pass", " ".join(["pass"] * 91)), None)
+        self.assertIn("WARN fig-1: too-full", self.check()[1])
+        self.draw(FREE.replace("3 of 8 pass", " ".join(["pass"] * 80)), None)
+        self.assertNotIn("too-full", self.check()[1])
 
     def test_a_number_worked_out_from_the_text_says_how(self):
         self.draw(FREE.replace('<text class="big"', '<text data-from="8 minus 3"').replace("all 8 pass", "5 more pass"), None)
