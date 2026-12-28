@@ -121,8 +121,8 @@ The skill says which claims get a figure: there must be a second state to contra
 | Opus | Opus | 9 to 2 of 14, 3 undecided | $0.66 and $0.29 |
 
 - **When the same model draws, the skill is about level with no skill:** 13 to 8 on Haiku and 10 to 8 on Sonnet, of 25 sentences. The numbers of Opus are such a case too, and too few to call it better.
-- **Rules on how to draw did not help.** The ones of v1.5.3 made the figures worse (4 to 23 on Haiku, 2 to 28 on Sonnet), and no later set led on both models with both questions.
-- **No person judged these figures.** One of the two questions holds one person's reasons from earlier choices.
+- **Rules on how to draw did not help.** One person picked the figures of v1.4.8 5 times and those without the skill 17 times, blind. A shorter set of rules, never released, made the figures worse too (4 to 23 on Haiku, 2 to 28 on Sonnet), and no later set led on both models with both questions.
+- **No person judged the figures of the table.** One of the two questions holds one person's reasons from earlier choices. And Opus, who judged, also drew for Sonnet and for itself, so it may lean to its own hand there.
 
 A figure is one SVG file on a light ground, so it reads the same on a light and a dark screen. A figure that names no colour and reads the tokens of `assets/tokens.css` turns dark with the page.
 
