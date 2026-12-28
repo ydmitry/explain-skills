@@ -61,6 +61,11 @@ class Folder(unittest.TestCase):
 
 
 class Marks(Folder):
+    def test_marks_makes_the_folder_the_figures_go_into(self):
+        self.figs.rmdir()
+        run(F, "marks", self.text)
+        self.assertTrue(self.figs.is_dir())
+
     def test_marks_lists_each_mark_with_its_file(self):
         code, out = run(F, "marks", self.text)
         self.assertEqual(code, 0, out)
@@ -109,7 +114,7 @@ class Brief(Folder):
 
 class Check(Folder):
     def test_a_complete_figure_passes(self):
-        self.draw()
+        self.draw(GOOD.replace("</svg>", "".join(f'<text class="lbl" x="10" y="{100 + i}">all 8 pass</text>' for i in range(5)) + "</svg>"))
         code, out = self.check()
         self.assertEqual(code, 0, out)
         self.assertEqual(self.last(out), "OK: nothing to fix. Checked: 1 mark, sizes not measured.")
@@ -120,11 +125,20 @@ class Check(Folder):
         self.assertEqual(code, 1)
         self.assertIn("PROBLEM fig-1: not-drawn", out)
 
-    def test_a_label_that_is_not_the_marks_sentence_is_a_problem(self):
-        self.draw(GOOD.replace("after it all 8 pass.", "then all pass."))
+    def test_what_place_writes_is_no_finding(self):
+        """The sentence, the id, the role, the namespace, the size and names of its own: for a figure that reads tokens too."""
+        self.draw(GOOD.replace("after it all 8 pass.", "then all pass.").replace(' xmlns="http://www.w3.org/2000/svg"', ' width="640" height="240"')
+                  .replace(' role="img"', "").replace(' id="fig-1"', "").replace("#fig-1 .lbl", ".lbl").replace('<rect x="184"', '<rect id="after" x="184"'))
         code, out = self.check()
-        self.assertIn("PROBLEM fig-1: label-differs", out)
-        self.assertEqual(code, 1)
+        self.assertNotRegex(out, "PROBLEM|WARN")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(run(F, "place", self.text)[0], 0)
+        svg = (self.figs / "fig-1.svg").read_text()
+        for piece in ('xmlns="http://www.w3.org/2000/svg"', 'id="fig-1"', 'role="img"', f'aria-label="{CLAIM}"', 'width="320" height="120"',
+                      "#fig-1 .lbl {", 'id="fig-1-after"', "<style data-tokens"):
+            self.assertIn(piece, svg)
+        self.assertNotIn("data-ground", svg)
+        self.assertNotIn("data-own", svg)
 
     def test_a_typed_colour_is_a_problem(self):
         for bad in ('style="fill:#3f7d5c"', 'fill="green"', 'style="stroke: rgb(1,2,3)"'):
@@ -155,29 +169,19 @@ class Check(Folder):
             code, out = self.check()
             self.assertNotIn("raw-color", out, good)
 
-    def test_an_id_without_the_figures_id_is_a_problem(self):
-        self.draw(GOOD.replace('<rect x="184"', '<rect id="after" x="184"'))
-        code, out = self.check()
-        self.assertIn("PROBLEM fig-1: unscoped-id", out)
-        self.assertIn("after", out)
-
-    def test_a_selector_without_the_figures_id_is_a_problem(self):
-        self.draw(GOOD.replace("#fig-1 .lbl", ".lbl"))
-        code, out = self.check()
-        self.assertIn("PROBLEM fig-1: unscoped-style", out)
-
     def test_a_media_query_in_the_figure_is_a_problem(self):
         self.draw(GOOD.replace("#fig-1 .lbl { font-size: 12px; }",
                                "@media (prefers-color-scheme: dark) { #fig-1 .lbl { font-size: 12px; } }"))
         code, out = self.check()
         self.assertIn("PROBLEM fig-1: at-rule", out)
 
-    def test_a_word_the_text_does_not_have_is_a_problem(self):
-        self.draw(GOOD.replace(">all 8 pass<", ">all 8 pass in staging<"))
+    def test_code_the_text_does_not_have_is_listed_and_a_plain_word_is_not(self):
+        self.draw(GOOD.replace(">all 8 pass<", ">all 8 pass in staging, run_all()<"))
         code, out = self.check()
-        self.assertIn("PROBLEM fig-1: new-words", out)
-        self.assertIn("staging", out)
-        self.assertNotIn("pass,", out)
+        self.assertIn("NOTE fig-1: new-names", out)
+        self.assertIn("run_all()", out)
+        self.assertNotIn("staging", out)
+        self.assertEqual(code, 0, out)
 
     def test_a_number_the_text_does_not_have_is_a_problem(self):
         self.draw(GOOD.replace(">3 of 8 pass<", ">3 of 8 pass in 42 ms<"))
@@ -189,6 +193,7 @@ class Check(Folder):
         self.draw(GOOD.replace(">all 8 pass<", ">all 8 pass in staging<"),
                   BRIEF.replace("after 8 of 8", "after 8 of 8 in staging"))
         code, out = self.check()
+        self.assertNotIn("new-words", out)
         self.assertEqual(code, 0, out)
 
     def test_a_number_in_a_source_pointer_allows_nothing(self):
@@ -202,10 +207,17 @@ class Check(Folder):
         self.assertIn("PROBLEM fig-1: value-not-drawn", out)
         self.assertIn("17", out)
 
-    def test_no_brief_is_a_problem(self):
+    def test_a_figure_needs_no_brief(self):
         self.draw(brief=None)
         code, out = self.check()
-        self.assertIn("PROBLEM brief-missing", out)
+        self.assertNotIn("brief", out)
+        self.assertEqual(code, 0, out)
+
+    def test_a_new_number_is_a_problem_without_a_brief_too(self):
+        self.draw(GOOD.replace(">3 of 8 pass<", ">3 of 8 pass in 42 ms<"), brief=None)
+        code, out = self.check()
+        self.assertIn("PROBLEM fig-1: new-numbers", out)
+        self.assertIn("42", out)
 
     def test_a_brief_with_an_empty_shape_is_a_problem(self):
         self.draw(brief=BRIEF.replace("shape: the Gap", "shape:"))
@@ -246,17 +258,6 @@ class Check(Folder):
         code, out = self.check()
         self.assertIn("PROBLEM fig-1: text-too-small", out)
         self.assertIn("PROBLEM fig-1: too-wide", out)
-
-    def test_a_typed_size_is_a_problem(self):
-        self.draw(GOOD.replace('viewBox="0 0 320 120"', 'viewBox="0 0 320 120" width="640" height="240"'))
-        code, out = self.check()
-        self.assertIn("PROBLEM fig-1: typed-size", out)
-
-    def test_a_missing_namespace_and_role_are_problems(self):
-        self.draw(GOOD.replace(' xmlns="http://www.w3.org/2000/svg"', "").replace(' role="img"', ""))
-        code, out = self.check()
-        self.assertIn("PROBLEM fig-1: no-xmlns", out)
-        self.assertIn("PROBLEM fig-1: a11y-missing", out)
 
     def test_a_figure_file_with_no_mark_is_a_problem(self):
         self.draw()
@@ -415,28 +416,7 @@ class Measured(Folder):
         self.assertTrue((shots / "preview.html").exists())
 
 
-class Scans(Folder):
-    """Everything on a figure is scanned, not read: a long label and a crowd of words are listed."""
-
-    def test_the_good_figure_gets_neither_warning(self):
-        self.draw()
-        code, out = self.check()
-        self.assertNotIn("label-long", out)
-        self.assertNotIn("words-many", out)
-
-    def test_a_label_of_more_than_seven_words_is_a_warning(self):
-        self.draw(GOOD.replace(">all 8 pass<", ">all 8 pass and all 8 pass and all<"))
-        code, out = self.check()
-        self.assertIn("WARN fig-1: label-long", out)
-        self.assertIn("9 words", out)
-
-    def test_more_than_twenty_words_on_a_figure_is_a_warning(self):
-        more = "".join(f'<text class="lbl" x="10" y="{100 + i}">all 8 pass</text>' for i in range(7))
-        self.draw(GOOD.replace("</svg>", more + "</svg>"))
-        code, out = self.check()
-        self.assertIn("WARN fig-1: words-many", out)
-        self.assertNotIn("label-long", out)
-
+class Shapes(Folder):
     def test_a_pie_with_no_number_on_its_slices_is_listed(self):
         self.draw(brief=BRIEF.replace("shape: the Gap", "shape: pie"), svg=GOOD.replace(' data-value="3" data-of="8"', "").replace(' data-value="8" data-of="8"', ""))
         code, out = self.check()
@@ -494,18 +474,12 @@ class RelativePaths(Folder):
         self.assertTrue((self.root / "shots" / "fig-1.png").exists(), out)
 
 
-class PhoneWidth(Folder):
-    def test_a_figure_drawn_wider_than_a_phone_shows_is_a_warning(self):
-        self.draw(GOOD.replace('viewBox="0 0 320 120"', 'viewBox="0 0 560 120"'))
+class Width(Folder):
+    def test_a_figure_as_wide_as_the_text_gets_no_warning(self):
+        self.draw(GOOD.replace('viewBox="0 0 320 120"', 'viewBox="0 0 720 120"'))
         code, out = self.check()
-        self.assertIn("WARN fig-1: wide-for-phone", out)
-        self.assertTrue(self.last(out).startswith("OK: nothing to fix"), out)
+        self.assertNotIn("wide", out)
         self.assertEqual(code, 0, out)
-
-    def test_a_figure_400_wide_is_no_warning(self):
-        self.draw(GOOD.replace('viewBox="0 0 320 120"', 'viewBox="0 0 400 120"'))
-        code, out = self.check()
-        self.assertNotIn("wide-for-phone", out)
 
 
 class TwoLabelsNearEachOther(Folder):
@@ -516,13 +490,13 @@ class TwoLabelsNearEachOther(Folder):
         self.draw(self.NEAR)
         code, out = run(F, "check", self.text)
         self.assertNotIn("split-label", out)
-        self.assertIn("WARN fig-1: text-collision", out)
+        self.assertIn("NOTE fig-1: text-collision", out)
         self.assertIn("move", out)
 
-    def test_two_lines_on_one_x_are_still_a_split_label(self):
+    def test_two_lines_on_one_x_are_no_warning(self):
         self.draw(self.NEAR.replace('x="27" y="103"', 'x="24" y="103"'))
         code, out = run(F, "check", self.text)
-        self.assertIn("WARN fig-1: split-label", out)
+        self.assertNotRegex(out, "PROBLEM|WARN")
 
 
 class DrawnValues(Folder):
@@ -656,36 +630,167 @@ class LimitOnAShare(Folder):
         self.assertIn("the top row", out)
 
 
-@unittest.skipUnless(HAS_BROWSER, "the playwright package is not installed")
-class SwimlaneRecipe(Folder):
-    """The swimlane recipe draws its arrows so that the check can tell a reversed one."""
+FREE = """<svg xmlns="http://www.w3.org/2000/svg" width="400" height="160" viewBox="0 0 400 160" role="img" aria-labelledby="t">
+  <title id="t">Checks</title>
+  <style>.big, text.b { font-size: 16px; } #box { stroke: #333; }</style>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#333"/></marker></defs>
+  <g font-family="Helvetica, Arial, sans-serif" fill="#1f2328" font-size="14">
+    <rect id="box" x="20" y="40" width="130" height="50" rx="6" fill="#0a5bd3"/>
+    <text x="34" y="70" fill="#ffffff">3 of 8 pass</text>
+    <line x1="152" y1="65" x2="236" y2="65" stroke="#333" marker-end="url(#arrow)"/>
+    <rect x="240" y="40" width="130" height="50" rx="6" fill="#e3f4ea"/>
+    <text class="big" x="254" y="70">all 8 pass</text>
+  </g>
+</svg>
+"""
 
-    CLAIM = "Every build goes to staging; only a build that a person has approved goes on to production."
 
-    def recipe(self):
-        shapes = (SKILLS / "draw-figures/references/svg-shapes.md").read_text()
-        block = re.search(r"### Swimlane\n.*?```xml\n(.*?)```", shapes, re.S).group(1)
-        return block[block.find("<svg"):block.rindex("</svg>") + 6]
+class Look(Folder):
+    """What the agent that draws sees: one file, its faults, its picture."""
 
-    def draw_recipe(self, svg):
-        self.text.write_text("# Title\n\nThe figure is drawn with these labels: pipeline; person; build; staging; approved; production.\n\n"
-                             f"Figure: {self.CLAIM}\n")
-        self.draw(svg, f"# Figure brief: text.md\n\n## fig-1\nclaim: {self.CLAIM}\nshape: swimlane\n"
-                       "data: pipeline; person; build; staging; approved; production (text.md:3)\nconstraints:\n")
+    def look(self, svg):
+        path = self.root / "drawing.svg"
+        path.write_text(svg)
+        return run(F, "look", path)
 
-    def test_the_recipe_as_it_stands_passes_with_its_arrows_checked(self):
-        self.draw_recipe(self.recipe())
-        code, out = run(F, "check", self.text)
-        self.assertIn(", sizes measured.", out)
-        self.assertNotIn("manifest-", out)
+    def test_a_file_that_does_not_parse_or_has_no_viewbox_is_named(self):
+        self.assertIn("not-xml", self.look(FREE.replace("3 of 8", "3 & 8"))[1])
+        self.assertIn("no-viewbox", self.look(FREE.replace(' viewBox="0 0 400 160"', ""))[1])
+
+    @unittest.skipUnless(HAS_BROWSER, "needs playwright")
+    def test_a_clean_file_has_no_fault_and_gets_its_picture(self):
+        code, out = self.look(FREE)
+        self.assertEqual(code, 0, out)
+        self.assertIn("0 possible faults", self.last(out))
+        self.assertTrue((self.root / "drawing.png").stat().st_size > 1000)
+
+    @unittest.skipUnless(HAS_BROWSER, "needs playwright")
+    def test_a_colour_name_that_is_defined_nowhere_a_missing_font_and_a_collision_are_faults(self):
+        self.assertIn("undefined-colour: --ok-zone", self.look(FREE.replace('fill="#e3f4ea"', 'fill="var(--ok-zone)"'))[1])
+        self.assertIn("no-font", self.look(FREE.replace('font-family="Helvetica, Arial, sans-serif" ', ""))[1])
+        self.assertIn("text-", self.look(FREE.replace('x="254" y="70"', 'x="40" y="70"'))[1])
+
+
+class DrawnFreely(Folder):
+    """A figure that types its own colours is drawn as its maker likes; the script gives it what a text and a page need."""
+
+    def placed(self, svg=FREE):
+        self.draw(svg, None)
+        code, out = run(F, "place", self.text)
+        self.assertEqual(code, 0, out)
+        return (self.figs / "fig-1.svg").read_text()
+
+    def test_its_colours_fonts_ids_and_missing_label_are_no_finding(self):
+        self.draw(FREE, None)
+        code, out = self.check()
+        self.assertEqual(self.last(out), "OK: nothing to fix. Checked: 1 mark, sizes not measured.")
         self.assertEqual(code, 0, out)
 
-    def test_a_reversed_arrow_in_the_recipe_is_a_problem(self):
-        svg = self.recipe()
-        first = re.search(r'<path d="M([\d.]+) ([\d.]+) H([\d.]+)"([^>]*)/>', svg)
-        self.assertIn("marker-end", first.group(4), "the recipe's first edge carries its head as marker-end")
-        x1, y, x2, rest = first.groups()
-        self.draw_recipe(svg.replace(first.group(0), f'<path d="M{x2} {y} H{x1}"{rest}/>'))   # drawn from staging back to build
+    def test_place_gives_it_the_sentence_the_id_the_size_and_a_light_ground(self):
+        svg = self.placed()
+        root = svg[:svg.index(">")]
+        self.assertIn('id="fig-1"', root)
+        self.assertIn(f'aria-label="{CLAIM}"', root)
+        self.assertIn('width="400" height="160"', root)
+        self.assertNotIn("aria-labelledby", root)
+        self.assertNotIn("<title", svg)
+        self.assertRegex(svg, r'<rect data-ground="" x="0" y="0" width="400" height="160"[^>]*fill="#ffffff"')
+        self.assertNotIn("data-tokens", svg)
+        self.assertIn(f"![{CLAIM}](figures/text/fig-1.svg)", self.text.read_text())
+
+    def test_place_keeps_its_names_apart_from_another_figure(self):
+        svg = self.placed()
+        for piece in ('id="fig-1-arrow"', "url(#fig-1-arrow)", 'id="fig-1-box"', "#fig-1 .big, #fig-1 text.b {", "#fig-1 #fig-1-box {"):
+            self.assertIn(piece, svg)
+        self.assertNotIn("url(#arrow)", svg)
+
+    def test_place_twice_changes_nothing_more(self):
+        once = self.placed()
+        self.assertEqual(run(F, "place", self.text)[0], 0)
+        self.assertEqual((self.figs / "fig-1.svg").read_text(), once)
+
+    def test_a_quote_or_an_ampersand_in_the_sentence_stays_valid(self):
+        claim = 'With "a" & <b> set, 3 of 8 checks pass.'
+        self.text.write_text(f"# Title\n\nThe other 8.\n\nFigure: {claim}\n")
+        import xml.etree.ElementTree as ET
+        self.assertEqual(ET.fromstring(self.placed()).get("aria-label"), claim)
+
+    def test_a_number_the_text_lacks_is_a_warning(self):
+        self.draw(FREE.replace("3 of 8 pass", "3 of 8 pass in 42 ms"), None)
+        code, out = self.check()
+        self.assertIn("WARN fig-1: new-numbers", out)
+        self.assertIn("42", out)
+        self.assertEqual(code, 0, out)
+
+    def test_an_example_value_says_that_it_is_one(self):
+        svg = FREE.replace('<text class="big"', '<text data-from="example"').replace("all 8 pass", "42 pass")
+        self.draw(svg, None)
+        self.assertIn("PROBLEM fig-1: unnamed-example", self.check()[1])
+        self.draw(svg.replace("3 of 8 pass", "for example"), None)
+        self.assertNotIn("example", self.check()[1])
+
+    def test_more_words_than_a_reader_takes_in_are_a_warning(self):
+        self.draw(FREE.replace("3 of 8 pass", " ".join(["pass"] * 91)), None)
+        self.assertIn("WARN fig-1: too-full", self.check()[1])
+        self.draw(FREE.replace("3 of 8 pass", " ".join(["pass"] * 80)), None)
+        self.assertNotIn("too-full", self.check()[1])
+
+    def test_a_number_worked_out_from_the_text_says_how(self):
+        self.draw(FREE.replace('<text class="big"', '<text data-from="8 minus 3"').replace("all 8 pass", "5 more pass"), None)
+        code, out = self.check()
+        self.assertNotIn("new-numbers", out)
+        self.assertIn("NOTE fig-1: worked-out", out)
+        self.assertEqual(code, 0, out)
+
+    def test_the_numbers_of_steps_and_of_an_axis_are_no_facts(self):
+        steps = '<text x="5" y="140">\u2461 waits</text><text x="5" y="20">2. Then</text><text x="80" y="20">4</text><text x="150" y="20">2nd run</text>'
+        axis = "".join(f'<text x="390" y="{150 - i * 30}">{i * 15}</text>' for i in range(5))
+        self.draw(FREE.replace("</g>", steps + axis + "</g>"), None)
+        self.assertNotIn("new-numbers", self.check()[1])
+        self.draw(FREE.replace("</g>", steps + axis.replace(">45<", ">47<") + "</g>"), None)
+        self.assertIn("47", self.check()[1])
+
+    def test_a_script_and_a_link_out_are_problems_here_too(self):
+        self.draw(FREE.replace("</svg>", '<script>1</script><image href="https://a.example/x.png"/></svg>'), None)
+        out = self.check()[1]
+        self.assertIn("PROBLEM fig-1: banned-element", out)
+        self.assertIn("PROBLEM fig-1: external-ref", out)
+
+    @unittest.skipUnless(HAS_BROWSER, "the playwright package is not installed")
+    def test_measured_it_passes_and_its_overlaps_are_found(self):
+        self.draw(FREE, None)
         code, out = run(F, "check", self.text)
-        self.assertIn("PROBLEM fig-1: manifest-edge-mismatch", out)
-        self.assertEqual(code, 1, out)
+        self.assertNotIn("WARN", out)
+        self.assertEqual(code, 0, out)
+        self.draw(FREE.replace('x="254" y="70"', 'x="40" y="72"'), None)
+        code, out = run(F, "check", self.text)
+        self.assertIn("PROBLEM fig-1: text-collision", out)
+
+    @unittest.skipUnless(HAS_BROWSER, "the playwright package is not installed")
+    def test_two_lines_set_close_are_advice_and_an_arrow_into_a_group_is_a_warning(self):
+        close = FREE.replace('all 8 pass</text>', 'all 8 pass</text><text x="257" y="88">checks</text>')
+        self.draw(close.replace('x2="236" y2="65"', 'x2="290" y2="65"'), None)
+        code, out = run(F, "check", self.text)
+        self.assertIn("NOTE fig-1: text-collision", out)
+        self.assertIn("WARN fig-1: edge-through-node", out)
+        self.assertEqual(code, 0, out)
+
+    @unittest.skipUnless(HAS_BROWSER, "the playwright package is not installed")
+    def test_a_dark_page_and_a_dark_deck_leave_its_colours_alone(self):
+        from playwright.sync_api import sync_playwright
+        self.placed()
+        page_file = self.root / "page.html"
+        code, out = run("render-page/scripts/render.py", self.text, "-o", page_file)
+        self.assertEqual(code, 0, out)
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(color_scheme="dark")
+            page.goto(page_file.as_uri())
+            got = page.evaluate("[...document.querySelectorAll('.fig text')].map(t => [getComputedStyle(t).fill, getComputedStyle(t).fontFamily])")
+            frame = page.evaluate("getComputedStyle(document.querySelector('.fig')).backgroundColor")
+            browser.close()
+        self.assertEqual([g[0] for g in got], ["rgb(255, 255, 255)", "rgb(31, 35, 40)"])
+        self.assertEqual(frame, "rgb(255, 255, 255)", "the frame around a white card is white too")
+        self.assertIn("Helvetica", got[0][1])
+        deck = (SKILLS / "render-presentation/assets/deck.html").read_text()
+        self.assertIn(".fig svg:not([data-own]) text", deck)

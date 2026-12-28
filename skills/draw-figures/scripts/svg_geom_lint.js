@@ -4,14 +4,14 @@
 //
 //   outside-viewbox [error]   a drawn box leaves the <svg> box, so it is clipped
 //   text-collision  [error when two <text> boxes overlap, warn when the gap is under 3u]
-//   split-label     [warn]    two sibling <text> that are one label: merge them into tspans (S4 §8)
+//   split-label     [warn]    two sibling <text> that are one label: merge them into tspans
 //   edge-through-node [error] an arrowed edge crosses the inside of a labelled node that is not its end
 //   arrowhead-hidden [warn]   an arrowhead lands inside a shape painted after the edge
 //   node-gap        [warn]    two nodes of the edge manifest touch or sit under 6u apart
 //   zone-invisible  [warn]    a zone whose fill cannot be told from its ground, with no visible border
 //   text-too-small  [error]   text drawn under 9.5 CSS px
 //   manifest-edge-mismatch [error], manifest-entry-unparsable [error], edge-not-in-manifest [warn],
-//   manifest-missing [warn], manifest-name-unresolved / -ambiguous [warn]   the edge manifest (S4 §9)
+//   manifest-missing [warn], manifest-name-unresolved / -ambiguous [warn]   the edge manifest
 //   text-overflows-container [warn], line-through-text [warn], dead-canvas [warn]
 //   arrow-buried, arrow-into-void, text-vs-marker [advisory]
 () => {
@@ -82,7 +82,7 @@
               gap_units: +sep.toFixed(2),
               a: texts[i].el.textContent.trim().slice(0, 36),
               b: texts[j].el.textContent.trim().slice(0, 36),
-              detail: 'one logical label = one <text> (S4 §8): merge these siblings into tspans of a single <text>' });
+              detail: 'one logical label = one <text>: merge these siblings into tspans of a single <text>' });
           } else {
             push(sep < 0 ? 'error' : 'warn', { svg: name, type: 'text-collision',
               gap_units: +sep.toFixed(2),
@@ -242,7 +242,7 @@
     }
     // 4b. edge-through-node + arrowhead-hidden. Loop-back/return edges that
     // "slice through" a node, and arrowheads that land inside a node painted
-    // after the edge (the S4 decoration-under-nodes z-order hides the marker),
+    // after the edge (the order of drawing hides the marker),
     // both render fine and pass every endpoint tolerance. Node boxes = opaque rects carrying a label.
     const nodeBoxes = rects.filter(x => {
       if ((x.r.width * x.r.height) >= 0.4 * svgArea) return false;
@@ -294,7 +294,7 @@
             node: labelFor(nb), run_units: +worstU.toFixed(0),
             detail: endInside
               ? 'the edge enters this node and travels through its interior before stopping — land 2-4px short of the port instead'
-              : 'the edge transits this node\'s interior — route around it (S4 §3 corridors) or via different ports' });
+              : 'the edge transits this node\'s interior — route around it or via different ports' });
           break;
         }
       }
@@ -336,7 +336,7 @@
       if (utilW < 0.7 || utilH < 0.7 || gapFrac > 0.3) {
         push('warn', { svg: name, type: 'dead-canvas',
           util_w: +utilW.toFixed(2), util_h: +utilH.toFixed(2), max_empty_run: +gapFrac.toFixed(2),
-          detail: 'compute the viewBox from the content bands (S4 - bands first, H last)' });
+          detail: 'compute the viewBox from the content bands' });
       }
     }
     // 6b. zone-invisible: a large zone/band rect whose composited fill is
@@ -383,7 +383,7 @@
       if (delta < 8) {
         push('warn', { svg: name, type: 'zone-invisible',
           zone: labelFor(z), delta_rgb: delta,
-          detail: 'the zone fill is imperceptible against its backdrop: use a valence tint >= 10% color-mix plus a boundary rule or bracket (S6)' });
+          detail: 'the zone fill is imperceptible against its backdrop: use a valence tint >= 10% color-mix plus a boundary rule or bracket' });
       }
     }
     // 7. text overflows its container: a label whose center sits inside a rect
@@ -408,13 +408,13 @@
       if (out > 2) {
         push('warn', { svg: name, type: 'text-overflows-container',
           text: t.el.textContent.trim().slice(0, 40), overflow_units: +out.toFixed(1),
-          detail: 'size the box from the S4 char-width coefficients, or shorten the label' });
+          detail: 'size the box from its character count, or shorten the label' });
       }
     }
     // 8. line through text: a stroked line/path crossing a label's box (a
     // dashed boundary striking through a label). Both endpoints
     // must lie OUTSIDE the label (a leader line terminating at its label is
-    // fine); halo'd labels (S4: paint-order stroke) are exempt by design, and
+    // fine); halo'd labels (paint-order: stroke) are exempt by design, and
     // so is a crossing hidden behind an opaque shape painted after the line
     // (a track line running under station boxes is not a visible crossing).
     const halod = el => {
@@ -454,11 +454,11 @@
         if (hit) {
           push('warn', { svg: name, type: 'line-through-text',
             text: t.el.textContent.trim().slice(0, 40), el: s.tag,
-            detail: 'route around (S4 §3 corridors) or halo the label (S4 paint-order stroke)' });
+            detail: 'route around or halo the label (paint-order: stroke)' });
         }
       }
     }
-    // 9. edge-manifest diff (S4 §9): the only deterministic check that catches
+    // 9. edge-manifest diff: the only deterministic check that catches
     // reversed and mis-routed arrows — they render fine and pass every
     // geometric check. Manifest = comment inside the svg (or immediately
     // before it): <!-- edges: FROM.port -> TO.port | ... -->, ports L/R/T/B.
@@ -483,7 +483,7 @@
     const topoEdges = arrowEdges.filter(ed => !ed.legend);
     if (topoEdges.length && !manifestRaw.length) {
       push('warn', { svg: name, type: 'manifest-missing', arrows: topoEdges.length,
-        detail: 'S4 §9: a figure with arrowed edges carries <!-- edges: FROM.port -> TO.port | ... --> so routing is mechanically auditable' });
+        detail: 'a figure with arrowed edges carries <!-- edges: FROM.port -> TO.port | ... --> so routing is mechanically auditable' });
     }
     if (manifestRaw.length) {
       const entries = [];
@@ -558,7 +558,7 @@
       // node-gap: manifest-resolved node boxes that touch or nearly touch make
       // ports degenerate — an edge starting on a shared border "belongs" to
       // both nodes, which is how a broken cycle can satisfy
-      // a correct manifest. Routing needs a gutter (S4 §3).
+      // a correct manifest. Routing needs a gutter.
       const nodeRects = [];
       const seenNR = new Set();
       for (const en of resolved) {
@@ -581,7 +581,7 @@
             seenGap.add(gk);
             push('warn', { svg: name, type: 'node-gap',
               nodes: nodeRects[i].nm + ' / ' + nodeRects[j].nm, gap_units: +gap.toFixed(1),
-              detail: 'node boxes touch or sit < 6u apart: ports are ambiguous and edges have no routing corridor (S4 §3)' });
+              detail: 'node boxes touch or sit < 6u apart: ports are ambiguous and edges have no routing corridor' });
           }
         }
       }

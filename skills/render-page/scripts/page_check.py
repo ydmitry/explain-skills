@@ -185,8 +185,8 @@ def measure(page_path: Path):
                 const svg = f.querySelector('svg');
                 if (!svg || f.scrollWidth <= f.clientWidth + 1) return [];
                 return [svg.id + ': shown ' + Math.round(svg.getBoundingClientRect().width) + ' px wide in a frame ' + f.clientWidth + ' px wide']; })""")
-            warned += [("figure-cut-off", f"{c} on a {PHONE} px screen, so its right part is hidden until it is scrolled: "
-                        "draw it 400 units wide or less, or say that the page is not read on a phone") for c in cut]
+            warned += [("figure-cut-off", f"{c} on a {PHONE} px screen, so its right part shows when it is scrolled sideways; "
+                        "redraw it 400 units wide only for a page that is read on phones") for c in cut]
             page.close()
             browser.close()
     except Exception as exc:
@@ -234,9 +234,11 @@ def main(argv=None) -> int:
     if fresh is not None and seen.figures != made.nfig:
         problems.append(("figures", f"the text has {made.nfig} mark(s) and the page holds {seen.figures} figure(s)"))
     measured, warnings = False, [("code", f"line {line}: {what}") for line, what in made.warnings]
+    notes = []
     if not a.no_measure:
         found, warned, why = measure(a.page)
-        warnings += warned
+        warnings += [w for w in warned if w[0] != "figure-cut-off"]
+        notes += [w for w in warned if w[0] == "figure-cut-off"]
         if found is None:
             print(f"NOTE measured checks did not run: {why}")
         else:
@@ -246,6 +248,8 @@ def main(argv=None) -> int:
         print(f"PROBLEM {kind} {detail}")
     for kind, detail in warnings:
         print(f"WARN {kind} {detail}")
+    for kind, detail in notes:
+        print(f"NOTE {kind} {detail}")
     print(result(len(problems), f"{plural(len(seen.words), 'word')}, sizes {'measured' if measured else 'not measured'}", len(warnings)))
     return 1 if problems else 0
 

@@ -5,17 +5,18 @@ A line `Figure: <one sentence>` that stands as a paragraph of its own marks a fi
 drawn as fig-N.svg in the figures folder: figures/<name of the text>/ beside the text, or DIR.
 
   marks    list the marks and the file each one gets; the last line says how many there are and how many are drawn
-  brief    write brief.md into the figures folder, a block for each mark; fill it before drawing
+  brief    write brief.md into the figures folder, a block for each mark: the hand-over when another agent draws
   check    read the source of every figure and, when the playwright package is installed, measure the drawn
            boxes in a headless browser. One line per finding: PROBLEM blocks, WARN is fixed or its reason
            given, NOTE is advice. The last line starts with `OK` when there is nothing to fix and
            with `FIX` and the number of problems otherwise, then says how many warnings there are
            and whether the sizes were measured. Exit 0 when there is no problem. --no-measure
            skips the browser.
+  look     look FILE.svg: measure one figure and write its picture beside it, FILE.png
   preview  write a picture of each figure for a light and a dark screen into --out DIR (a new folder of the
            system's temporary folder by default), and preview.html to open in a browser
-  place    finish the files (the token block, width and height from the viewBox) and write an image line
-           above each mark. Changes nothing while the source check lists a problem.
+  place    finish the files (the mark's sentence as the label, the size, ids of their own, a light ground; or the
+           token block, for a figure that reads colour tokens) and write an image line above each mark. Changes nothing while the source check lists a problem.
 """
 import argparse
 import json
@@ -24,19 +25,18 @@ import os
 import re
 import sys
 import tempfile
+import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SVG_NS = "http://www.w3.org/2000/svg"
 XLINK = "{http://www.w3.org/1999/xlink}href"
-MAX_WIDTH = 720    # a page's text column: one viewBox unit is one CSS pixel at full size
-PHONE_WIDTH = 400  # a page shrinks a figure to four fifths and then scrolls it: 400 x 0.8 fits a phone's column
+MAX_WORDS = 90     # on one figure: a fuller one is work to read
+MAX_WIDTH = 760    # a page's text column: one viewBox unit is one CSS pixel at full size
 MIN_FONT = 12      # units; a page shows a figure down to four fifths of its size, and 12 x 0.8 stays above 9.5 pixels
 SHRINK = 0.8       # so the figures are measured at that size
 MIN_CLAIM = 4      # words; a shorter mark names a medium and states no claim
-MAX_LABEL = 7      # words in one label, and
-MAX_WORDS = 20     # words on a whole figure: house style, from the figures picked in a blind look; a label is scanned
 MARK = re.compile(r"Figure:\s+(\S.*?)\s*$")
 IMAGE = re.compile(r"!\[.*\]\(\s*<?([^()<>]+?)>?\s*\)\s*$")
 ROOT = re.compile(r"<svg\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>")
@@ -132,7 +132,7 @@ def brief(a) -> int:
         lines = path.read_text().rstrip("\n").split("\n")
     else:
         lines = [f"# Figure brief: {a.text.name}", "", f"text: {a.text}",
-                 "canvas: one or two widths for all the figures, 720 at most, 400 or less to show whole on a phone; each height from its content",
+                 "canvas: 720 wide, or 400 for a text mainly read on a phone; each height from its content",
                  "palette: what each colour means in every figure, for example --ok pass, --error fail, --muted the state before"]
     for m in marks:
         heads = [i for i, line in enumerate(lines) if re.match(rf"##\s+{m['id']}\s*$", line)]
@@ -157,6 +157,69 @@ def brief(a) -> int:
     print(path)
     print(f"{plural(len(marks), 'block')}: {new} new, {updated} updated.")
     return 0
+
+
+# ---- a figure that types its own colours ------------------------------------------------------------------
+
+def is_free(svg: str) -> bool:
+    """Its maker chose the colours. A figure that reads the tokens of tokens.css follows a dark screen by itself."""
+    return "var(--" not in TOKENS.sub("", svg)
+
+
+def finish(svg: str, mark: dict) -> str:
+    """A figure as it was drawn, with what a text and a page need: the mark's sentence as its label, and ids and style
+    rules that no other figure shares. One that types its own colours also gets a light ground, so that they read on
+    a dark screen too. Finishing it twice changes nothing."""
+    free, svg = is_free(svg), TOKENS.sub("", svg)
+    root = ROOT.search(svg)
+    if not root:
+        return svg
+    fid, head, rest = mark["id"], svg[:root.start()], svg[root.end():]
+    tag = re.sub(r"\s(?:id|role|width|height|data-own|aria-[\w-]+)=(\"[^\"]*\"|'[^']*')", "", root.group(0))
+    label = mark["claim"].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+    space = "" if re.search(r"\sxmlns=", tag) else f' xmlns="{SVG_NS}"'
+    tag = f'<svg{space} id="{fid}"{" data-own=" + chr(34) * 2 if free else ""} role="img" aria-label="{label}"' + tag[4:]
+    rest = re.sub(r"\s*<(title|desc)\b[^>]*>.*?</\1>", "", rest, flags=re.S)
+    old = {i for i in re.findall(r"\sid=[\"']([^\"']+)[\"']", rest) if not i.startswith(fid + "-")}
+    name = lambda i: f"{fid}-{i}" if i in old else i
+    rest = re.sub(r"(\sid=)([\"'])([^\"']+)\2", lambda m: f"{m[1]}{m[2]}{name(m[3])}{m[2]}", rest)
+    rest = re.sub(r"(url\(\s*[\"']?#)([^)\"'\s]+)", lambda m: m[1] + name(m[2]), rest)
+    rest = re.sub(r"(href=[\"']#)([^\"']+)", lambda m: m[1] + name(m[2]), rest)
+
+    def scope(m):
+        def rule(k):
+            own = [re.sub(r"#([\w-]+)", lambda i: "#" + name(i[1]), one.strip()) for one in k[1].split(",")]
+            own = [one if re.match(rf"#{fid}(?![\w-])", one) else f"#{fid} {one}" for one in own if one]
+            return re.match(r"\s*", k[1])[0] + ", ".join(own) + " {" + k[2] + "}"
+        return m[1] + (m[2] if "@" in m[2] else re.sub(r"([^{}]+)\{([^{}]*)\}", rule, m[2])) + m[3]
+    rest = re.sub(r"(<style\b[^>]*>)(.*?)(</style>)", scope, rest, flags=re.S)
+    box = re.search(r"viewBox=[\"']\s*([-\d.]+)[\s,]+([-\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)", tag)
+    if free and box and "data-ground=" not in rest:
+        x, y, w, h = box.groups()
+        rest = f'\n  <rect data-ground="" x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="#ffffff"/>' + rest
+    return head + tag + rest
+
+
+def order_or_axis(labels: list) -> set:
+    """The numbers that state no fact: of a step ("2.", "4", "2nd run"), and of the ticks of an axis, three or more
+    evenly spaced numbers in one row or one column. labels: (text, x, y) of each label."""
+    out, ticks = set(), {}
+    for text, x, y in labels:
+        marks = {c for c in text if c.isdigit() and not c.isdecimal()}      # circled numbers and the like
+        out |= marks | {str(int(unicodedata.numeric(c))) for c in marks}
+        said = text.strip()
+        step = re.match(r"(?:step\s+)?(\d{1,2})(?:$|[.):](?!\d)|(?:st|nd|rd|th)\b)", said, re.I)
+        if step and int(step[1]) <= 20:
+            out.add(step[1])
+        tick = re.fullmatch(r"(-?\d[\d,]*(?:\.\d+)?)\s*(?:%|[a-zA-Z]{1,3})?", said)
+        if tick:
+            for line in (("x", x), ("y", y)):
+                ticks.setdefault(line, []).append(tick[1].replace(",", ""))
+    for row in ticks.values():
+        v = sorted({float(n) for n in row})
+        if len(v) > 2 and max(b - a for a, b in zip(v, v[1:])) - min(b - a for a, b in zip(v, v[1:])) < 1e-6 * max(map(abs, v)):
+            out |= set(row)
+    return out
 
 
 # ---- reading a figure's source ----------------------------------------------------------------------------
@@ -345,7 +408,8 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
     if not path.exists():
         problem("not-drawn", f"no {path.name} for the mark on line {mark['line']}")
         return out
-    raw = path.read_text()
+    raw = finish(path.read_text(), mark)
+    free = is_free(raw)
     try:
         root = ET.fromstring(raw)
     except ET.ParseError as exc:
@@ -354,29 +418,13 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
     if local(root.tag) != "svg":
         problem("not-xml", f"the root is <{local(root.tag)}>, not <svg>")
         return out
-    if root.tag != f"{{{SVG_NS}}}svg":
-        problem("no-xmlns", f'the root needs xmlns="{SVG_NS}" or the file shows nothing on its own')
     box = view_box(root)
     if not box:
         problem("no-viewbox", 'the root needs viewBox="0 0 W H"')
     else:
         if box[0] > MAX_WIDTH:
             problem("too-wide", f"the viewBox is {box[0]:g} wide; {MAX_WIDTH} at most")
-        elif box[0] > PHONE_WIDTH:
-            out.append(("WARN", fid, "wide-for-phone", f"the viewBox is {box[0]:g} wide: on a phone a page shows a figure wider than "
-                        f"{PHONE_WIDTH} cut off until it is scrolled sideways; draw it {PHONE_WIDTH} wide or less with its bands stacked, "
-                        "or say that the text is not read on a phone"))
-        for attr, want in (("width", box[0]), ("height", box[1])):
-            if root.get(attr) is not None and number(root.get(attr)) != want:
-                problem("typed-size", f'{attr}="{root.get(attr)}"; leave width and height to `place`')
-    if root.get("role") != "img" or not (root.get("aria-label") or "").strip():
-        problem("a11y-missing", 'the root needs role="img" and an aria-label')
-    elif " ".join(root.get("aria-label").split()) != mark["claim"]:
-        problem("label-differs", f'the aria-label is "{" ".join(root.get("aria-label").split())}" and the mark says "{mark["claim"]}"')
-    if root.get("id") != fid:
-        problem("id-differs", f'the root has id="{root.get("id")}"; it is {fid}')
-
-    ids, refs, css_rules, decls, shown = [], [], [], [], []
+    ids, refs, css_rules, decls, shown, plain_numbers, labels = [], [], [], [], [], [], []
     for el in root.iter():
         tag = local(el.tag)
         if tag in BANNED:
@@ -387,6 +435,10 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
             continue
         if tag in ("text", "title", "desc"):
             shown.append(" ".join(el.itertext()))
+        if tag == "text":
+            labels.append((" ".join("".join(el.itertext()).split()), el.get("x"), el.get("y")))
+            if el.get("data-from"):
+                plain_numbers.append(el)
         if el is not root and el.get("id") is not None:
             ids.append(el.get("id"))
         for key, value in el.attrib.items():
@@ -413,14 +465,12 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
     for css in css_rules:
         for at in sorted(set(re.findall(r"@[\w-]+", css))):
             problem("at-rule", f"{at}: a figure holds no at-rule; the tokens already turn with the screen")
-        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
-            for sel in selectors.split(","):
-                sel = sel.strip()
-                if sel and not sel.startswith("@") and not re.match(rf"#{fid}(?![\w-])", sel):
-                    problem("unscoped-style", f'"{sel}": start the selector with #{fid}')
+        for _, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
             decls += declarations(body)
             for ref in re.findall(r"url\(\s*[\"']?([^)\"']*)", body):
                 refs.append(ref[1:]) if ref.startswith("#") else problem("external-ref", f"url({ref[:60]})")
+    if free:                                # its colours and fonts are its maker's
+        decls = [(prop, value) for prop, value in decls if prop == "font-size"]
     known = set(re.findall(r"(--[\w-]+)\s*:", token_css())) | {p for p, _ in decls if p.startswith("--")}
     for prop, value in decls:
         if (prop in COLOUR_PROPS or prop.startswith("--")) and typed_colour(value):
@@ -434,8 +484,6 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
         if size and float(size.group(1)) < MIN_FONT:
             problem("text-too-small", f"font-size {size.group(1)}; {MIN_FONT} at least: a page shows a figure at four fifths of its size")
     for i in sorted(set(ids)):
-        if not i.startswith(fid + "-"):
-            problem("unscoped-id", f'id="{i}": start it with {fid}-')
         if ids.count(i) > 1:
             problem("duplicate-id", f'id="{i}" is defined {ids.count(i)} times')
     for ref in sorted(set(refs)):
@@ -456,18 +504,26 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
         if missing:
             problem("value-not-drawn", f"the brief's data has {', '.join(missing)} and the figure does not show it "
                     '(a number outside parentheses on the data line is a value to draw: write "the top row", not "row 1")')
-    counts = [len(label.split()) for label in shown]
-    for label, n in zip(shown, counts):
-        if n > MAX_LABEL:
-            out.append(("WARN", fid, "label-long", f'"{" ".join(label.split())[:60]}" is {n} words; {MAX_LABEL} at most: a label is '
-                        "scanned, not read, so shorten it or leave the sentence to the text"))
-    if sum(counts) > MAX_WORDS:
-        out.append(("WARN", fid, "words-many", f"the figure holds {sum(counts)} words; about {MAX_WORDS} at most: keep the ones a "
-                    "reader takes in at a look"))
-    if words - allowed_w:
-        problem("new-words", f"neither the text nor the brief has: {', '.join(sorted(words - allowed_w))}")
+    for el in plain_numbers:                # worked out from the text's numbers, and it says how
+        said = " ".join("".join(el.itertext()).split())
+        allowed_n = allowed_n | tokens(said)[1]
+        if el.get("data-from").strip().lower().startswith("example"):
+            if not re.search(r"\bexample|\be\.g\.", " ".join(shown), re.I):
+                problem("unnamed-example", f'"{said}" is an example value: write the word "example" where the reader sees it')
+            continue
+        out.append(("NOTE", fid, "worked-out", f'"{said}" from {el.get("data-from")}: work it out once more'))
+    allowed_n = allowed_n | order_or_axis(labels)
+    said = sum(len(t.split()) for t, _, _ in labels)
+    if free and said > MAX_WORDS:
+        out.append(("WARN", fid, "too-full", f"{said} words; {MAX_WORDS} at most. Take out what the drawing already shows, a case that the "
+                    "claim does not name, a second example"))
+    named = {t for t in re.findall(r"[A-Za-z_][\w.]*\(\)|\w+_\w+|\b[a-z]+[A-Z]\w*|\w+::\w+", " ".join(shown))}
+    named = sorted(t for t in named if tokens(t)[0] - allowed_w)
+    if named:
+        out.append(("NOTE", fid, "new-names", f"the text does not have: {', '.join(named)}. Is each one real?"))
     if numbers - allowed_n:
-        problem("new-numbers", f"neither the text nor the brief has: {', '.join(sorted(numbers - allowed_n))}")
+        out.append(("WARN" if free else "PROBLEM", fid, "new-numbers", f"the text does not have: {', '.join(sorted(numbers - allowed_n))}. A picked example "
+                    "may stay when nobody can take it for a measurement; else write the text's number"))
     for tier, kind, detail in value_findings(root, allowed_n, (block or {}).get("shape", "").strip().strip("`")):
         out.append((tier, fid, kind, detail))
     return out
@@ -483,11 +539,8 @@ def source_check(a):
         if len(m["claim"].split()) < MIN_CLAIM:
             found.append(("PROBLEM", "", "mark-too-short", f'line {m["line"]}: "{m["claim"]}" states no claim; write the sentence the figure shows'))
     blocks = None
-    if marks:
-        if (a.figures / "brief.md").exists():
-            blocks = read_brief(a.figures / "brief.md")
-        else:
-            found.append(("PROBLEM", "", "brief-missing", f"no brief.md in {a.figures}: run `brief`, fill it, then draw"))
+    if marks and (a.figures / "brief.md").exists():
+        blocks = read_brief(a.figures / "brief.md")
     text_tokens = tokens(text)
     for m in marks:
         path = a.figures / f"{m['id']}.svg"
@@ -500,7 +553,7 @@ def source_check(a):
         found += mine
         if path.exists() and not any(k in ("not-xml",) for _, _, k, _ in mine):
             box = view_box(ET.fromstring(path.read_text()))
-            drawn.append((m["id"], path.read_text(), box[0] if box else MAX_WIDTH))
+            drawn.append((m["id"], finish(path.read_text(), m), box[0] if box else MAX_WIDTH))
     if a.figures.is_dir():
         for extra in sorted(a.figures.glob("fig-*.svg")):
             n = re.fullmatch(r"fig-(\d+)", extra.stem)
@@ -557,8 +610,9 @@ def host_page(figs: list, switch=False) -> str:
 body {{ margin: 0; background: var(--bg); }}
 main {{ width: {MAX_WIDTH + 2}px; margin: 0 auto; padding: 16px 0; }}
 .fig {{ background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin: 0 0 24px; }}
-.fig svg {{ display: block; width: 100%; height: auto; font-family: var(--font-body); }}
-.fig svg text {{ fill: var(--text); }}
+.fig svg {{ display: block; width: 100%; height: auto; }}
+.fig svg:not([data-own]) {{ font-family: var(--font-body); }}
+.fig svg:not([data-own]) text {{ fill: var(--text); }}
 </style></head>
 <body><main>
 {button}
@@ -612,11 +666,60 @@ def check(a) -> int:
             order = {"error": 0, "warn": 1, "advisory": 2}
             for f in sorted(result, key=lambda f: (f.get("svg", ""), order.get(f.get("tier"), 3))):
                 tier, where, kind = TIERS.get(f.pop("tier", ""), "NOTE"), f.pop("svg", ""), f.pop("type", "")
+                if kind in ("split-label", "manifest-missing", "dead-canvas"):
+                    continue                # how a label is split, arrows listed and space filled is its maker's
+                if kind == "edge-through-node":
+                    tier = "WARN"           # an arrow may lead into a group, or carry a label on a box
+                elif tier == "WARN" and kind in ("text-collision", "zone-invisible"):
+                    tier = "NOTE"           # two lines set close, a box of the ground's own colour with an outline
                 found.append((tier, where, kind, json.dumps(f, ensure_ascii=False)))
     problems = show(found)
     print(last_line(problems, f"{plural(len(marks), 'mark')}, sizes {'measured' if measured else 'not measured'}",
                     sum(tier == 'WARN' for tier, _, _, _ in found)))
     return 1 if problems else 0
+
+
+def look(a) -> int:
+    """One SVG file as a reader will see it on a white page: its faults of drawing, and its picture beside it."""
+    svg = a.text.read_text()
+    try:
+        root = ET.fromstring(svg)
+    except ET.ParseError as exc:
+        print(f"- not-xml: {exc}. A label needs &amp; for & and &lt; for <, and every tag closes")
+        return 1
+    box = view_box(root)
+    if not box:
+        print('- no-viewbox: the root needs viewBox="0 0 W H"')
+        return 1
+    faults = []
+    names = sorted(set(re.findall(r"var\(\s*(--[\w-]+)", svg)) - set(re.findall(r"(--[\w-]+)\s*:", svg)))
+    if names:
+        faults.append(f"undefined-colour: {', '.join(names)} is defined nowhere, so it shows black. Write the colour itself")
+    if "font-family" not in svg:
+        faults.append('no-font: set font-family="system-ui, sans-serif" on the root')
+    said = sum(len(" ".join(el.itertext()).split()) for el in root.iter() if local(el.tag) == "text")
+    if said > MAX_WORDS:
+        faults.append(f"too-full: {said} words, {MAX_WORDS} at most. Take out what the drawing already shows")
+    js, png = (HERE / "svg_geom_lint.js").read_text(), a.text.with_suffix(".png")
+    page_html = ("<!doctype html><meta charset=utf-8><style>body{margin:0;background:#fff}.fig{width:%gpx}.fig svg{display:block;width:100%%;height:auto}</style>"
+                 '<div class="fig">%s</div>') % (min(box[0], MAX_WIDTH), re.sub(r"^\s*<\?xml[^>]*\?>\s*", "", svg))
+
+    def shoot(page):
+        page.set_content(page_html)
+        page.locator(".fig").first.screenshot(path=str(png))
+        return page.evaluate(js)
+
+    result, why = in_browser([], shoot)
+    if result is None:
+        print("\n".join("- " + f for f in faults))
+        print(f"NOTE no picture: {why}")
+        return 0
+    for f in result:
+        if f.get("tier") in ("error", "warn") and f.get("type") not in ("split-label", "manifest-missing", "dead-canvas", "zone-invisible", "text-too-small"):
+            f.pop("svg", None), f.pop("tier", None)
+            faults.append(f"{f.pop('type', '')}: {json.dumps(f, ensure_ascii=False)}")
+    print("\n".join("- " + f for f in faults) + ("\n" if faults else "") + f"{plural(len(faults), 'possible fault')}. The picture: {png}")
+    return 0
 
 
 def preview(a) -> int:
@@ -653,11 +756,13 @@ def preview(a) -> int:
 # ---- finishing the files ----------------------------------------------------------------------------------
 
 def stamp(svg: str, width: float, height: float) -> str:
-    """The figure file with the token block as its first child and its size on the root."""
+    """The figure file with its size on the root and, when it reads tokens, the token block as its first child."""
     svg = TOKENS.sub("", svg)
     root = ROOT.search(svg)
     tag = re.sub(r"\s(?:width|height)=(\"[^\"]*\"|'[^']*')", "", root.group(0))
     tag = tag[:-1].rstrip() + f' width="{width:g}" height="{height:g}">'
+    if is_free(svg):
+        return svg[:root.start()] + tag + svg[root.end():]
     return svg[:root.start()] + tag + "\n  " + token_block() + svg[root.end():]
 
 
@@ -671,7 +776,7 @@ def place(a) -> int:
     for m in reversed(marks):
         path = a.figures / f"{m['id']}.svg"
         svg = path.read_text()
-        done = stamp(svg, *view_box(ET.fromstring(svg)))
+        done = stamp(finish(svg, m), *view_box(ET.fromstring(svg)))
         if done != svg:
             path.write_text(done)
         target = Path(os.path.relpath(path, a.text.parent)).as_posix()
@@ -692,6 +797,8 @@ def place(a) -> int:
 
 def list_marks(a) -> int:
     marks = read_marks(a.text.read_text())
+    if marks:
+        a.figures.mkdir(parents=True, exist_ok=True)
     drawn = 0
     for m in marks:
         path = a.figures / f"{m['id']}.svg"
@@ -715,7 +822,7 @@ def last_line(problems: int, checked: str, warnings: int = 0) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, fn in (("marks", list_marks), ("brief", brief), ("check", check), ("preview", preview), ("place", place)):
+    for name, fn in (("marks", list_marks), ("brief", brief), ("check", check), ("look", look), ("preview", preview), ("place", place)):
         p = sub.add_parser(name)
         p.add_argument("text", type=Path)
         p.add_argument("--figures", type=Path, help="the figures folder, if not figures/<name of the text>/ beside the text")
