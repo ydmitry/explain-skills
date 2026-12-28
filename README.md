@@ -61,7 +61,7 @@ Figure: A claim alone asks the reader to take the writer's word, and a claim wit
 | After writing | `deslop-prose` | the sentences: removes what signals without saying, such as stock words and staged openers; adds nothing |
 | Before showing | `check-sources` | a second reader, a fresh subagent, reports what the sources contradict |
 | Before showing | `cold-read` | a fresh subagent with no context says the point and what stopped it |
-| After the readers | `draw-figures` | has the next stronger model draw each figure the text marks with a `Figure:` line, checks it and puts it in place |
+| After the readers | `draw-figures` | has a fresh agent draw each figure the text marks with a `Figure:` line, checks it and puts it in place |
 | Last, for a page | `render-page` | turns the text into one HTML page that says what the text says |
 
 Two commands run them in order: `/explain:explain-well`, and `/explain:show-well`, which always ends with the figures and a page. You call either with what to write up or show, for example `/explain:show-well what we found about the retries`.
