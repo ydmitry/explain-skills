@@ -1,3 +1,4 @@
+/* For render-page and for figures drawn before v1.5. A new figure does not use these: its maker chooses clear colours of their own and writes them into the file. */
 /* The colours and fonts every figure reads. `figures.py place` writes this block into each figure file,
    and a page that shows the figures inline defines the same names itself. A figure never types a colour:
    it reads these names, so it follows a light and a dark screen without any work of its own. */
