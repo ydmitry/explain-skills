@@ -110,19 +110,20 @@ It has no script. A review asks whether the text is right; this asks whether a r
 
 **A figure is for a claim whose structure is the point.** A line `Figure:` with one sentence marks the figure in the text. The two readers read that sentence with the rest, and on the page it stands above the figure.
 
-The skill says which claims get a figure: there must be a second state to contrast, and the claim must have parts that stand in some relation. **It does not say how to draw.** A fresh agent on the next stronger model gets the sentence, the text and a plain request. It looks at the picture of its drawing once more and mends it, and the skill then checks the file and puts it in place.
+The skill says which claims get a figure: there must be a second state to contrast, and the claim must have parts that stand in some relation. **It does not say how to draw.** A fresh agent on the model you work on gets the sentence, the text and a plain request, and never sees the skill. It looks at the picture of its drawing once more and mends it, and the skill then checks the file and puts it in place.
 
-**With the skill you get better figures than without it on Haiku and Sonnet, because a stronger model draws.** Opus picked one of two unnamed drawings four times: with two different questions, and with the sides swapped. The sentences are ones that no version was tuned on, and a sentence counts for the side that got three of the four picks:
+**The figures are about as good as the ones you get by asking the same model without the skill.** What the skill adds is the choice of claims, the check and the placing. Opus picked one of two unnamed drawings four times: with two different questions, and with the sides swapped. The sentences are ones that no version was tuned on, and a sentence counts for the side that got three of the four picks:
 
-| You work on | Who draws with the skill | Skill to no skill | A figure costs, with and without |
-|---|---|---|---|
-| Haiku | Sonnet | 12 to 2 of 14 | $0.07 and under $0.01 |
-| Sonnet | Opus | 10 to 1 of 14, 3 undecided | $0.34 and $0.10 |
-| Opus | Opus | 9 to 2 of 14, 3 undecided | $0.66 and $0.29 |
+| The model that works and draws | Skill to no skill | A figure costs, with and without |
+|---|---|---|
+| Haiku | 13 to 8 of 25, 4 undecided | $0.01 and under $0.01 |
+| Sonnet | 10 to 8 of 25, 7 undecided | $0.15 and $0.10 |
+| Opus | 9 to 2 of 14, 3 undecided | $0.66 and $0.29 |
 
-- **When the same model draws, the skill is about level with no skill:** 13 to 8 on Haiku and 10 to 8 on Sonnet, of 25 sentences. The numbers of Opus are such a case too, and too few to call it better.
+- **None of the three rows shows that the skill draws better.** The leads on Haiku and Sonnet are small enough to be chance. On Opus the lead came from one of the two questions; the other was a tie, 5 to 5.
 - **Rules on how to draw did not help.** One person picked the figures of v1.4.8 5 times and those without the skill 17 times, blind. A shorter set of rules, never released, made the figures worse too (4 to 23 on Haiku, 2 to 28 on Sonnet), and no later set led on both models with both questions.
-- **No person judged the figures of the table.** One of the two questions holds one person's reasons from earlier choices. And Opus, who judged, also drew for Sonnet and for itself, so it may lean to its own hand there.
+- **A stronger model does draw better, and costs two to five times as much.** Sonnet drawing for Haiku won 12 to 2 of 14 sentences at $0.07 a figure, and Opus drawing for Sonnet 10 to 1 at $0.34. So it is not the default: ask for it ("let Opus draw the figures") when a figure is worth that.
+- **No person judged the figures of the table.** One of the two questions holds one person's reasons from earlier choices. And Opus, who judged, also drew its own row, so it may lean to its own hand there.
 
 A figure is one SVG file on a light ground, so it reads the same on a light and a dark screen. A figure that names no colour and reads the tokens of `assets/tokens.css` turns dark with the page.
 
@@ -273,7 +274,7 @@ The limits: one model as reader and judge, 12 write-ups of four synthetic sessio
 | A count of statements with no source is stable | No: two readings of one text differed as much as planted sentences moved it. This is why "no source" does not block. | an earlier prompt |
 | `keep-sources` | Not measured here. | |
 | `render-page`: code with hints | On seven tasks about real code, two sessions each, all 35 blocks of source code of five lines or more had hints or were a diff, a command or a pair, against none of 5 on the version before. 263 of 269 numbered lines were letter for letter the lines the label named. A model reader called 1 of 103 hints false and could not settle 10. On a phone every hint stood on one screen with its line, against 10 of 32 before. No person was timed. | Sonnet writes, Opus reads, 2026-12-26 |
-| `draw-figures`: the figures against those with no skill | Better on Haiku and Sonnet, where the next stronger model draws: 12 to 2 and 10 to 1 of 14 sentences each. About level when the same model draws. | Opus judges, 2026-12-28 |
+| `draw-figures`: the figures against those with no skill | About level: 13 to 8 on Haiku and 10 to 8 on Sonnet, of 25 sentences each. Better when you ask a stronger model to draw: 12 to 2 and 10 to 1 of 14. | Opus judges, 2026-12-28 |
 | `draw-figures`: which claims get a figure; the rest of `render-page` | Not measured. Their scripts have tests, and each was tried once by its author on one text. | |
 | `slide-writing`: each slide continues the one before | On eight texts, three decks each, a model reader called 14 of 73 boundaries between key slides a new start, against 27 of 72 before the rule, and picked the new key slides in 41 of 48 blind pairs. 12 of 187 titles said something the text does not, against 8 of 171. The wording without the warning: 22 of 71 new starts, 4 of 196 such titles. No person read a card. | Haiku writes, Sonnet reads, 2026-11-30 |
 | `slide-writing`, `render-presentation`, `present-well` | Not compared with no skill. On eight tasks a small model finished 14 of 16 runs with every check clean; the failing task passed 3 of 3 after one line was added. Nothing shows that the slides help an audience. | Haiku, 2026-11-29 |
