@@ -70,11 +70,11 @@ The measured part needs the `playwright` package. Without it the last line says 
 
 **A figure is shown at the size it was drawn, never larger.** On a narrow screen it shrinks to four fifths of that size and then scrolls sideways inside its own frame, so its labels stay readable and the page itself never scrolls sideways.
 
-A figure about 400 units wide or less shows whole on a phone. **The check warns of a figure that is cut off on a 390 px screen:** a line `WARN figure-cut-off`, counted as a warning in the last line. Have it redrawn narrower with `draw-figures`, or say in your report that the page is not read on a phone.
+A figure about 400 units wide or less shows whole on a phone. **The check notes a figure that a 390 px screen cuts off:** a line `NOTE figure-cut-off`. Leave it as it is, unless the request says that the page is read on phones: then have it redrawn 400 wide with `draw-figures`.
 
 ## The look of the page
 
-**The colours and fonts are the tokens in `assets/tokens.css`,** the same file `draw-figures` holds, so a figure and the page around it turn dark together. The layout is `assets/page.html`.
+**The colours and fonts are the tokens in `assets/tokens.css`,** the same file `draw-figures` holds. A figure that types its own colours stands on a white card, on a dark page too; one that reads the tokens turns dark with the page. The layout is `assets/page.html`.
 
 To give pages another look, change those two files and keep the token names. Then run the plugin's tests: one of them fails when the two skills' token files differ.
 
