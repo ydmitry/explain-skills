@@ -178,6 +178,19 @@ class Render(Folder):
         self.assertEqual(code, 1)
         self.assertIn("fig-1", out)
 
+    def test_every_picture_of_a_line_is_shown(self):
+        for name in ("before", "after"):
+            (self.root / f"{name}.png").write_bytes(name.encode())
+        for gap in (" ", "", "  "):
+            code, out, html = self.render(f"# T\n\n![Before](before.png){gap}![After](after.png)\n")
+            self.assertEqual(code, 0, out)
+            self.assertIn('<p><img alt="Before" src="data:image/png;base64,YmVmb3Jl"> <img alt="After" src="data:image/png;base64,YWZ0ZXI="></p>', html)
+            code, out = run(C, self.page, self.text, "--no-measure")
+            self.assertEqual(code, 0, out)
+        code, out, html = self.render("# T\n\n![Before](before.png) and ![After](after.png)\n")
+        self.assertEqual(code, 1)
+        self.assertIn("ERROR line 3: a picture inside a line of text", out)
+
     def test_a_text_with_no_title_needs_one(self):
         code, out, html = self.render("Just a paragraph.\n")
         self.assertEqual(code, 1)
