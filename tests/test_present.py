@@ -90,6 +90,17 @@ class Present(Folder):
         self.assertIn("<h2>The guard now runs first</h2>", page)
         self.assertIn('<p class="takeaway">A bad header <strong>never</strong> registers.</p>', page)
 
+    def test_a_sharp_that_ends_a_title_is_part_of_it(self):
+        (self.dir / "slides.md").write_text(SLIDES.replace("# The guard and the checks", "# The guard in C#", 1)
+                                            .replace("## The guard now runs first", "## The guard moved from Java to C#")
+                                            .replace("## What one run does not show", "## What one run does not show ##"))
+        self.present()
+        self.assertEqual(re.findall(r"<(?:title|h[12])>(.*?)</", self.page()),       # marks after a space close a heading
+                         ["The guard in C#", "The guard in C#", "The guard made every check pass",
+                          "The guard moved from Java to C#", "What one run does not show"])
+        code, out = self.check("--no-measure")
+        self.assertEqual(code, 0, out)
+
     def test_the_title_slide_holds_the_title_and_the_lines_under_it(self):
         self.present()
         cover = re.search(r'<section class="slide cover" id="slide-0">(.*?)</section>', self.page(), re.S).group(1)
