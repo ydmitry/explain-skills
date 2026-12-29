@@ -106,9 +106,11 @@ def main() -> int:
         skim.append("\n" + head)
         words = len(" ".join(outside_code(body)).split())
         total += words
-        bold = " ".join(re.findall(r"\*\*(.+?)\*\*", " ".join(body)))
+        # the stars of `**kwargs` or `src/**/*.ts` mark nothing: out of the way until a line is shown
+        said = [re.sub(r"`[^`]+`", lambda m: m.group(0).replace("*", "\0"), l) for l in outside_code(body)]
+        bold = " ".join(re.findall(r"\*\*(.+?)\*\*", " ".join(said)))
         # a label that opens a paragraph or a list item is not emphasis: leave it out of the bold share
-        emphasis = " ".join(re.findall(r"\*\*(.+?)\*\*", " ".join(re.sub(r"^\s*(?:[-*]|\d+\.)?\s*\*\*.+?\*\*", "", l) for l in body)))
+        emphasis = " ".join(re.findall(r"\*\*(.+?)\*\*", " ".join(re.sub(r"^\s*(?:[-*]|\d+\.)?\s*\*\*.+?\*\*", "", l) for l in said)))
         if words > MAX_SECTION:
             problems.append(f"{name}: section is {words} words (over {MAX_SECTION}); split it")
         if words > 40 and not bold:
@@ -133,7 +135,7 @@ def main() -> int:
             skim.append("  " + first_sentence(line))
             if n > MAX_PARA:
                 problems.append(f"{name}: paragraph of {n} words (over {MAX_PARA}) starting \"{line.strip()[:40]}\"")
-        for b in re.findall(r"\*\*(.+?)\*\*", " ".join(body)):
+        for b in (b.replace("\0", "*") for b in re.findall(r"\*\*(.+?)\*\*", " ".join(said))):
             if not any(b in s for s in skim[-len(body) - 1:]):
                 skim.append("    bold: " + b)
     if "--skim" in sys.argv:
