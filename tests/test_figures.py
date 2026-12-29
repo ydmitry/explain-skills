@@ -909,12 +909,22 @@ class DrawnFreely(Folder):
         self.assertEqual(code, 0, out)
 
     def test_the_numbers_of_steps_and_of_an_axis_are_no_facts(self):
-        steps = '<text x="5" y="140">\u2461 waits</text><text x="5" y="20">2. Then</text><text x="80" y="20">4</text><text x="150" y="20">2nd run</text>'
+        steps = '<text x="5" y="140">\u2461 waits</text><text x="5" y="20">2. Then</text><text x="150" y="20">2nd run</text>'
         axis = "".join(f'<text x="390" y="{150 - i * 30}">{i * 15}</text>' for i in range(5))
         self.draw(FREE.replace("</g>", steps + axis + "</g>"), None)
         self.assertNotIn("new-numbers", self.check()[1])
         self.draw(FREE.replace("</g>", steps + axis.replace(">45<", ">47<") + "</g>"), None)
         self.assertIn("47", self.check()[1])
+
+    def test_a_small_number_that_stands_alone_is_a_fact(self):
+        """The text says 8 and the bar says 9. Steps that count up from 1, a 0 and a number the text spells out go unsaid."""
+        for more, labels, missed in (("", "9", "9"), ("", "1 2 4", "4"), ("", "1 2 3 4", ""), ("", "0", ""), ("It stopped nine calls.", "9", "")):
+            self.text.write_text(TEXT + more + "\n")
+            row = "".join(f'<text x="{30 + 50 * i}" y="{110 + 9 * i * i}">{n}</text>' for i, n in enumerate(labels.split()))
+            self.draw(FREE.replace("</g>", row + "</g>"), None)
+            code, out = self.check()
+            self.assertEqual(re.findall(r"WARN fig-1: new-numbers the text does not have: ([\d, ]+)", out), [missed] if missed else [], (more, labels, out))
+            self.assertEqual(code, 0, out)
 
     def test_a_script_and_a_link_out_are_problems_here_too(self):
         self.draw(FREE.replace("</svg>", '<script>1</script><image href="https://a.example/x.png"/></svg>'), None)
