@@ -40,8 +40,14 @@ NUM = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*")
 
 def norm(s: str) -> str:
     """Text as compared: typographic quotes made straight, every run of white space one space."""
-    s = s.replace("‘", "'").replace("’", "'").replace("“", '"').replace("”", '"')
+    s = readable(s).replace("‘", "'").replace("’", "'").replace("“", '"').replace("”", '"')
     return re.sub(r"\s+", " ", s).strip()
+
+
+def readable(s):
+    """An argument with U+FFFD for each byte that is not UTF-8. Python passes such a byte on as half a character, which no
+    file takes: the write fails when the ledger is already open and empty."""
+    return s and re.sub(r"[\ud800-\udfff]", "\ufffd", s)
 
 
 def flat(text: str):
@@ -174,7 +180,8 @@ def snap_image(a, folder: Path) -> int:
         print(f"{target} exists with another picture; a snapshot is a record, so pick another name")
         return 1
     target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(src, target)
+    if not target.exists():  # a picture taken right into snapshots/ is its own copy
+        shutil.copyfile(src, target)
     index = origins(folder)
     index[name] = {"origin": a.origin.strip(), "saved": now(), "sha256": fingerprint(target)}
     (target.parent / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n")
@@ -189,6 +196,7 @@ def snap_image(a, folder: Path) -> int:
 
 def snap(a) -> int:
     folder = Path(a.folder)
+    a.text, a.origin = readable(a.text), readable(a.origin)
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", a.name):
         print("name: letters, digits, '.', '_' and '-' only, for example pricing-page")
         return 1
@@ -199,21 +207,27 @@ def snap(a) -> int:
     elif a.file:
         text = Path(a.file).expanduser().read_text(errors="replace")
     else:
+        sys.stdin.reconfigure(errors="replace")
         text = sys.stdin.read()
     if not text.strip():
         print("nothing to save: the text is empty")
         return 1
     name = a.name if a.name.endswith(".txt") else a.name + ".txt"
     target = folder / "snapshots" / name
-    if target.exists() and target.read_text() != text:
+    there = target.exists()
+    if there and target.read_text(errors="replace") != text:
         print(f"{target} exists with other text; a snapshot is a record, so pick another name")
         return 1
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(text)
+    if not there:
+        target.write_text(text)
     index = origins(folder)
     index[name] = {"origin": a.origin or "", "saved": now()}
     (target.parent / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n")
     print(f"{target} ({len(text.splitlines())} lines)")
+    if not there and "\ufffd" in text:
+        print(f"{plural(text.count(chr(0xfffd)), 'character')} not readable as UTF-8, saved as U+FFFD. If they matter, convert the text "
+              "first (iconv -f CHARSET -t UTF-8) and save it under another name")
     return 0
 
 
