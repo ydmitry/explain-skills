@@ -120,6 +120,15 @@ class Render(Folder):
         self.assertNotIn("<img", html)
         self.assertEqual(html.count('id="fig-1"'), 1)
 
+    @unittest.skipUnless(HAS_BROWSER, "the playwright package is not installed")
+    def test_a_class_name_of_the_page_does_nothing_to_a_figures_shapes(self):
+        from util import touched, twins
+        (self.figs / "fig-1.svg").write_text(twins(re.search(r"<style>(.*?)</style>", self.render()[2], re.S).group(1)))
+        self.render()
+        tried, found = touched(self.page, "document.body.classList.add('skim')")
+        self.assertGreater(tried, 40)
+        self.assertEqual("\n".join(found[:12]), "")
+
     def test_the_rest_of_a_paragraph_after_its_first_sentence_is_marked(self):
         code, out, html = self.render()
         self.assertIn('The guard now runs first, so a bad header never registers.<span class="rest"> It is <a', html)
