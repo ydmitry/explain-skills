@@ -214,6 +214,14 @@ class Check(Folder):
         self.assertIn("PROBLEM not-the-render", out)
         self.assertIn("PROBLEM words-differ", out)
 
+    def test_an_import_shown_on_a_slide_is_no_request_and_one_in_a_style_is(self):
+        (self.dir / "slides.md").write_text(SLIDES.replace("See `run.log`.", 'See `@import "tailwindcss";` and `url(https://example.com/a.png)`.'))
+        self.present()
+        code, out = self.check("--no-measure")
+        self.assertEqual(code, 0, out)
+        (self.dir / "slides.html").write_text(self.page().replace("<main>", "<main><style>@import '//example.com/a.css';</style>"))
+        self.assertIn("PROBLEM network", self.check("--no-measure")[1])
+
     def test_slides_changed_after_the_render_are_a_problem(self):
         self.present()
         (self.dir / "slides.md").write_text(SLIDES.replace("It was one machine.", "It was one laptop."))

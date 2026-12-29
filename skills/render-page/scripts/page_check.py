@@ -36,6 +36,8 @@ WORD = re.compile(r"[^\W_]+(?:\\?#)*|[()]")    # a word with a `#` that ends it 
 WIDTHS = (320, 360, 768)
 PHONE = 390         # the screen a figure is tried on: one that does not show whole there is a warning
 MIN_FONT = 9.5
+ASKS = re.compile(r"@import|url\(\s*[\"']?(?:https?:)?//")     # in a style block or one of PAINT, never in a text that shows it
+PAINT = ("style", "fill", "stroke", "filter", "mask", "clip-path", "cursor", "marker-start", "marker-mid", "marker-end")
 
 
 def words(s: str) -> list:
@@ -59,6 +61,7 @@ class Seen(HTMLParser):
         for key in ("src", "href"):
             if tag != "a" and re.match(r"(?:https?:)?//", a.get(key) or ""):
                 self.net.append(f"<{tag} {key}={a[key][:60]}>")
+        self.net += [f"<{tag} {key}={a[key][:60]}>" for key in PAINT if ASKS.search(a.get(key) or "")]
         if tag in self.VOID:
             return
         if tag == "pre" and self.code is None:
@@ -96,6 +99,8 @@ class Seen(HTMLParser):
         return any(t == "note" for t, _ in self.stack)
 
     def handle_data(self, data):
+        if self.stack and self.stack[-1][0] == "style" and ASKS.search(data):
+            self.net.append("a stylesheet asks for a file from the web")
         if self.hidden:
             return
         if self.code is None:
@@ -231,8 +236,6 @@ def main(argv=None) -> int:
     if seen.words != wanted:
         problems.append(("words-differ", first_difference(seen.words, wanted)))
     problems += [("network", n) for n in seen.net]
-    if re.search(r"@import|url\(\s*[\"']?(?:https?:)?//", html_text):
-        problems.append(("network", "a stylesheet asks for a file from the web"))
     if fresh is not None and seen.figures != made.nfig:
         problems.append(("figures", f"the text has {made.nfig} mark(s) and the page holds {seen.figures} figure(s)"))
     measured, warnings = False, [("code", f"line {line}: {what}") for line, what in made.warnings]
