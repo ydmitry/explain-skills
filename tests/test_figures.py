@@ -358,6 +358,17 @@ class Place(Folder):
         code, out = run(F, "marks", self.text)
         self.assertEqual(self.last(out), "1 mark, 1 drawn.")
 
+    def test_place_keeps_the_line_ends_of_the_text(self):
+        """A text from Windows ends its lines with \\r\\n: only the lines of the picture may differ after `place`."""
+        placed = TEXT.replace("Figure:", f"![{CLAIM}](figures/text/fig-1.svg)\n\nFigure:")
+        for ends in (b"\r\n", b"\n"):
+            self.text.write_bytes(TEXT.encode().replace(b"\n", ends))
+            (self.figs / "fig-1.svg").write_bytes(GOOD.encode().replace(b"\n", ends))
+            self.assertEqual(run(F, "place", self.text)[0], 0)
+            self.assertEqual(self.text.read_bytes(), placed.encode().replace(b"\n", ends))
+            svg = (self.figs / "fig-1.svg").read_bytes()
+            self.assertEqual(svg.count(b"\r\n"), svg.count(b"\n") if ends == b"\r\n" else 0)
+
     def test_place_refuses_while_the_check_lists_problems(self):
         self.draw(GOOD.replace("var(--ok)", "#00ff00"))
         code, out = run(F, "place", self.text)
