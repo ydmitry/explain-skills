@@ -105,7 +105,7 @@ def read_slides(text: str):
             cur[{"Takeaway": "takeaways", "Figure": "figures", "Notes": "notes"}[field.group(1)]].append(plain(field.group(2)))
             cur["said"].append(plain(field.group(2)))
             continue
-        if re.match(r"\s*!\[.*\]\([^)]*\)\s*$", line) or re.match(r"\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$", line):
+        if re.match(r"\s*!\[.*\]\(\s*(?:<[^<>]*>)?[^)]*\)\s*$", line) or re.match(r"\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$", line):
             continue                                                    # a picture line, the rule under a table's head
         item = ITEM.match(line)                                         # a marker opens the line; "Windows 11. A" holds none
         cur["items"] += bool(item)

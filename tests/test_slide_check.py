@@ -141,6 +141,11 @@ class SlideCheck(unittest.TestCase):
         self.assertEqual(code, 0, out)
 
 
+    def test_a_picture_line_whose_path_holds_brackets_is_no_word_of_the_slide(self):
+        slides = SLIDES.replace("Takeaway:", "![one unlisted word](<figures/slides (2)/fig-1.svg>)\n\nTakeaway:", 1)
+        code, out = self.check(slides)
+        self.assertEqual(code, 0, out)
+
     def test_a_number_that_ends_a_sentence_is_no_list_marker(self):
         (self.dir / "text.md").write_text(TEXT + "\nIt needs Windows 10, or Windows 11. A public beta is out.\n")
         line = "It needs Windows 10, or Windows 11. A public beta is out."
