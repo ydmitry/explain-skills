@@ -219,6 +219,22 @@ class Check(Folder):
         self.assertIn("PROBLEM fig-1: new-numbers", out)
         self.assertIn("42", out)
 
+    def test_a_number_corrected_in_a_placed_mark_no_longer_passes_in_the_drawing(self):
+        """The image line that `place` wrote still holds the old sentence: it is not the text's word."""
+        for svg, tier in ((FREE, "WARN"), (GOOD, "PROBLEM")):
+            self.text.write_text(TEXT)
+            self.draw(svg, brief=None)
+            self.assertEqual(run(F, "place", self.text)[0], 0)
+            self.assertNotIn("new-numbers", self.check()[1])
+            self.text.write_text(self.text.read_text().replace(f"Figure: {CLAIM}", f"Figure: {CLAIM.replace('3 of 8', '5 of 8')}"))
+            self.assertIn(f"{tier} fig-1: new-numbers the text does not have: 3.", self.check()[1])
+            self.assertIn(f"{tier} fig-1: new-numbers the text does not have: 3.", run(F, "place", self.text)[1])
+
+    def test_the_words_of_a_writers_own_picture_are_the_texts(self):
+        self.text.write_text(TEXT + "\n![The run of 42 checks.](shots/run.png)\n")
+        self.draw(FREE.replace("3 of 8 pass", "3 of 8 pass, 42 ran"), brief=None)
+        self.assertNotIn("new-numbers", self.check()[1])
+
     def test_a_brief_with_an_empty_shape_is_a_problem(self):
         self.draw(brief=BRIEF.replace("shape: the Gap", "shape:"))
         code, out = self.check()
