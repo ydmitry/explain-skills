@@ -767,6 +767,29 @@ class DrawnFreely(Folder):
         self.assertNotIn("data-tokens", svg)
         self.assertIn(f"![{CLAIM}](figures/text/fig-1.svg)", self.text.read_text())
 
+    PAINTED = FREE.replace("<style>", "<style>rect { fill: #0a5bd3; fill-opacity: 0.4; stroke: #333; opacity: 0.5; } ")
+
+    @unittest.skipUnless(HAS_BROWSER, "the playwright package is not installed")
+    def test_its_own_rule_for_rects_does_not_paint_the_light_ground(self):
+        from playwright.sync_api import sync_playwright
+        self.placed(self.PAINTED)
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.goto((self.figs / "fig-1.svg").as_uri())
+            got = page.evaluate("[...document.querySelectorAll('rect')].map(r => getComputedStyle(r)).map(c => [c.fill, c.fillOpacity, c.stroke, c.opacity])")
+            browser.close()
+        self.assertEqual(got[0], ["rgb(255, 255, 255)", "1", "none", "1"])
+        self.assertEqual(got[1], ["rgb(10, 91, 211)", "0.4", "rgb(51, 51, 51)", "0.5"], "the figure's own rects keep its rule")
+
+    def test_a_light_ground_placed_before_is_mended_and_one_its_maker_changed_is_not(self):
+        once = self.placed(self.PAINTED)
+        before = re.sub(r"<rect data-ground=[^>]*>", '<rect data-ground="" x="0" y="0" width="400" height="160" rx="8" fill="#ffffff"/>', once)
+        self.assertNotEqual(before, once)
+        self.assertEqual(self.placed(before), once)
+        cream = re.sub(r'<rect data-ground=[^>]*>', '<rect data-ground="" x="0" y="0" width="400" height="160" fill="#fffbeb"/>', once)
+        self.assertEqual(self.placed(cream), cream)
+
     def test_place_keeps_its_names_apart_from_another_figure(self):
         svg = self.placed()
         for piece in ('id="fig-1-arrow"', "url(#fig-1-arrow)", 'id="fig-1-box"', "#fig-1 .big, #fig-1 text.b {", "#fig-1 #fig-1-box {"):
