@@ -31,7 +31,7 @@ LONG = 40               # a block of more lines is warned of
 LABEL_WORDS = 4         # a label holds at most this many words beside its path and its lines
 PATH_WORDS = 6          # and this many when it opens with a path and ends with a colon
 ALIKE = 0.5             # two lines of a diff at least this alike are one line changed, and their words are compared
-VERDICT = {"avoid": "no", "wrong": "no", "bad": "no", "don": "no", "prefer": "yes", "right": "yes", "good": "yes", "do": "yes"}
+VERDICT = {"avoid": "no", "wrong": "no", "bad": "no", "don": "no", "do not": "no", "prefer": "yes", "right": "yes", "good": "yes", "do": "yes"}
 
 LANGS = {"py": "python", "python3": "python", "js": "js", "javascript": "js", "mjs": "js", "cjs": "js", "jsx": "js", "ts": "js",
          "typescript": "js", "tsx": "js", "vue": "js", "sh": "sh", "bash": "sh", "zsh": "sh", "shell": "sh", "yml": "yaml",
@@ -242,7 +242,8 @@ def changed(body: list) -> dict:
 
 def verdict(label) -> str:
     """" yes" or " no" for the head of a card whose label judges its code (Prefer:, Avoid:), else ""."""
-    said = VERDICT.get(label["words"][0].lower()) if label["words"] and not label["ext"] else None
+    first = " ".join(label["words"][:2]).lower()       # two words, so that `Do not` is not read as `Do`
+    said = VERDICT.get(first) or VERDICT.get(first.split()[0]) if first and not label["ext"] else None
     return f" {said}" if said else ""
 
 
