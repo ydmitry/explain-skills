@@ -36,12 +36,17 @@ MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif"
         ".webp": "image/webp", ".svg": "image/svg+xml"}
 SHRINK = 0.8  # a figure is shown at its drawn size down to this share of it, then it scrolls sideways
 ROW_LINKS, ROW_SHARE = 3, 0.5  # a paragraph or an item with this many links, which hold this share of its words, is a row of chips
+# bold inside italic or italic inside bold: the outer mark (one or two of a character), then text that holds whole pairs of the other one
+OTHER, REST = r"(?(two)(?P=nc)|(?P=nc){2})", r"(?:`[^`]+`|\\.|(?!(?P=nc))[^`\\])"
+NEST = (rf"(?<![\w*])(?P<nc>[*_])(?P<two>(?P=nc))??(?=\S)(?P<ntext>{REST}*(?:{OTHER}(?=\S){REST}+(?<=\S){OTHER}{REST}*)+)"
+        r"(?<=\S)(?P=nc)(?(two)(?P=nc))(?![\w*])")
 SEP = re.compile(r"(</a>)([,;·|/])(\s+)(?=<a )")
 INLINE = re.compile(
     r"(?P<code>(?P<cd>`+)(?P<ctext>.+?)(?P=cd))"
     r"|(?P<image>!\[[^\]]*\]\([^)]*\))"
     r"|(?P<link>\[(?P<ltext>(?:[^\[\]]|\[[^\]]*\])+)\]\(\s*<?(?P<lurl>(?:[^\s()>]|\([^\s()>]*\))+)>?(?:\s+\"[^\"]*\")?\s*\))"
     r"|(?P<auto><(?P<aurl>(?:https?://|mailto:)[^>\s]+)>)"
+    rf"|(?P<nest>{NEST})"
     r"|(?P<note>\[\^[^\]]+\])"
     r"|(?P<tag></?[a-zA-Z][\w-]*(?:\s[^<>]*)?/?>|<!--)"
     r"|(?P<bold>(?P<bd>\*\*|__)(?=\S)(?P<btext>.+?)(?<=\S)(?P=bd))"
@@ -89,6 +94,9 @@ class Page:
                 out.append(f"<del>{self.inline(m.group('stext'), line)}</del>")
             elif m.group("ital"):
                 out.append(f"<em>{self.inline(m.group('itext'), line)}</em>")
+            elif m.group("nest"):
+                tag = "strong" if m.group("two") else "em"
+                out.append(f"<{tag}>{self.inline(m.group('ntext'), line)}</{tag}>")
             elif m.group("esc"):
                 out.append(html.escape(m.group("echar"), quote=False))
             elif m.group("br"):

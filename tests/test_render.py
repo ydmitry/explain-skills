@@ -152,6 +152,19 @@ class Render(Folder):
         code, out, html = self.render()
         self.assertIn('The guard now runs first, so a bad header never registers.<span class="rest"> It is <a', html)
 
+    def test_bold_and_italic_nest_either_way(self):
+        for text, shown in (("*Note: **do not** run*", "<em>Note: <strong>do not</strong> run</em>"),
+                            ("_Note: __do not__ run_", "<em>Note: <strong>do not</strong> run</em>"),
+                            ("***both***", "<em><strong>both</strong></em>"),
+                            ("***Do not** run*", "<em><strong>Do not</strong> run</em>"),
+                            ("**Run it *twice***", "<strong>Run it <em>twice</em></strong>"),
+                            ("***Never* run it**", "<strong><em>Never</em> run it</strong>"),
+                            ("*Run `a**b`, **not** `*`*", "<em>Run <code>a**b</code>, <strong>not</strong> <code>*</code></em>"),
+                            ("**one** *two* **three**", "<strong>one</strong> <em>two</em> <strong>three</strong>"),
+                            ("2 * 3 ** 4 * 5", "2 * 3 ** 4 * 5")):
+            code, out, html = self.render(f"# T\n\nSee: {text}\n")
+            self.assertIn(f"<p>See: {shown}</p>", html)
+
     def test_the_page_asks_the_network_for_nothing(self):
         code, out, html = self.render()
         self.assertNotRegex(html, r'<(?:script|link|img|iframe)[^>]+(?:src|href)="https?:')
