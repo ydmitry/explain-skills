@@ -28,7 +28,7 @@ WIDTH = 40      # the width of the heading column
 
 FENCE = re.compile(r"\s*(```|~~~)")
 MARK = re.compile(r"Figure:\s+\S")
-IMAGE = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)[^)]*\)")
+IMAGE = re.compile(r"!\[[^\]]*\]\(\s*<?((?<=<)[^<>]+|[^)\s>]+)[^)]*\)")
 LINK = re.compile(r"(?<!!)\[([^\]]+)\]\(\s*<?[^)\s>]+[^)]*\)")
 URL = re.compile(r"<?https?://[^\s)>\]]+>?")
 SPAN = re.compile(r"`([^`]+)`")

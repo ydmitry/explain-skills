@@ -123,7 +123,7 @@ def text_words(text: str, title=None) -> list:
         if fence:
             out += words(line)
             continue
-        if re.match(r"\s*!\[.*\]\([^)]*\)\s*$", line):          # a picture: its words are not on the page
+        if re.match(r"\s*!\[.*\]\(\s*(?:<[^<>]*>)?[^)]*\)\s*$", line):          # a picture: its words are not on the page
             continue
         if render.ROW_RULE.match(line) and "-" in line and "|" in line:  # the rule under a table's head
             continue

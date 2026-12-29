@@ -360,6 +360,12 @@ class ShownPictures(Case):
         self.assertIn("PICTURE line 3: nice.png", out)
         self.assertIn("1 picture, 0 saved as a source.", out)
 
+    def test_a_path_with_brackets_or_a_space_is_read_whole(self):
+        (self.work / "shot (1).png").write_bytes((self.work / "shot.png").read_bytes())
+        code, out = self.shown("![the dashboard](<shot (1).png>)\n\n![a claim](<figures/my text (2)/fig-1.svg>)\n")
+        self.assertIn("1 picture, 1 saved as a source.", out)
+        self.assertNotIn("PICTURE", out)
+
     def test_a_drawn_figure_and_a_picture_in_code_are_not_counted(self):
         code, out = self.shown("![Figure: a claim](figures/text/fig-1.svg)\n\n```\n![x](nice.png)\n```\n")
         self.assertEqual(code, 0, out)

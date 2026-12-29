@@ -340,6 +340,16 @@ class Place(Folder):
         self.assertEqual(svg.count("<style data-tokens"), 1)
         self.assertEqual(text.count("![") , 1)
 
+    def test_place_twice_finds_its_own_line_when_the_texts_name_holds_brackets(self):
+        text, figs = self.root / "report (final).md", self.root / "figures" / "report (final)"
+        text.write_text(TEXT)
+        figs.mkdir()
+        (figs / "fig-1.svg").write_text(GOOD)
+        for _ in range(2):
+            code, out = run(F, "place", text)
+            self.assertEqual(code, 0, out)
+            self.assertEqual(text.read_text().count(f"![{CLAIM}](<figures/report (final)/fig-1.svg>)\n"), 1)
+
     def test_a_placed_figure_still_passes_the_check_and_is_one_mark(self):
         self.draw()
         run(F, "place", self.text)

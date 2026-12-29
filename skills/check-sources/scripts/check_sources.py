@@ -396,7 +396,7 @@ def shots(text: str) -> list:
             continue
         if fenced:
             continue
-        for m in re.finditer(r"!\[[^\]]*\]\(\s*([^)\s]+)[^)]*\)", re.sub(r"`[^`]*`", " ", line)):
+        for m in re.finditer(r"!\[[^\]]*\]\(\s*<?((?<=<)[^<>]+|[^)\s]+)[^)]*\)", re.sub(r"`[^`]*`", " ", line)):
             target = m.group(1)
             if not re.match(r"[a-zA-Z][\w+.-]*:", target) and not target.lower().endswith(".svg"):
                 out.append((i, target))

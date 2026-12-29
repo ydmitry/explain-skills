@@ -97,6 +97,13 @@ class PerSection(unittest.TestCase):
         code, out = self.check(body)
         self.assertEqual(self.row(out, "A")[3:], ["1", "1"])
 
+    def test_a_path_with_brackets_or_a_space_is_read_whole(self):
+        body = (f"# R\n\n## A\n\n{WORDS}\n\n![The error dialog at 14:05](<shots (2)/error.png>)\n\n"
+                "![Five retries](<figures/text (2)/fig-1.svg>)\n\nFigure: Five retries, then the charge fails.\n")
+        row = self.row(self.check(body)[1], "A")
+        self.assertEqual(row[3:], ["1", "1"])
+        self.assertEqual(row[0], self.row(self.check(body.replace(" (2)", ""))[1], "A")[0])
+
     def test_a_long_text_with_no_figure_is_warned(self):
         code, out = self.check("# R\n\n" + "".join(f"## Part {k}\n\n{WORDS}\n\n" for k in range(12)))
         self.assertRegex(out, r"WARN no-figure: \d+ sections and no `Figure:` line")

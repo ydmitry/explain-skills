@@ -40,7 +40,7 @@ MIN_FONT = 12      # units; a page shows a figure down to four fifths of its siz
 SHRINK = 0.8       # so the figures are measured at that size
 MIN_CLAIM = 4      # words; a shorter mark names a medium and states no claim
 MARK = re.compile(r"Figure:\s+(\S.*?)\s*$")
-IMAGE = re.compile(r"!\[.*\]\(\s*<?([^()<>]+?)>?\s*\)\s*$")
+IMAGE = re.compile(r"!\[.*\]\(\s*<?((?<=<)[^<>]+|[^()<>]+?)>?\s*\)\s*$")     # between < and > a path may hold brackets
 ROOT = re.compile(r"<svg\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>")
 TOKENS = re.compile(r"\s*<style data-tokens[^>]*>.*?</style>", re.S)
 TOKEN = re.compile(r"\d+(?:[.,]\d+)*|[^\W\d_][^\W_]*")
