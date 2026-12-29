@@ -47,7 +47,7 @@ When the renderer prints `ERROR line N`, it wrote no page. Fix that line of the 
 
 Headings, paragraphs, bold, italic, struck text, code, links, lists that nest, tables, fenced code, quotes, rules and local pictures.
 
-**What it cannot show it refuses, with the line:** raw HTML, a footnote, a picture from the web, an indented code block, a hint that fits no line of its code when others do. It never drops a line silently.
+**What it cannot show it refuses, with the line:** raw HTML, a footnote, a picture from the web, a link or a figure that could run a script, an indented code block, a hint that fits no line of its code when others do. It never drops a line silently.
 
 ## Code
 
