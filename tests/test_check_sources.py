@@ -242,6 +242,49 @@ checked: 5 statements, contradicted: 1, no source: 0
 """)
         self.assertEqual(code, 1, out)
 
+    CACHE = "The cause is the cache."
+    LOCK = "  source: The replay showed the lock is held for about 9 s.\n  at: notes.md\n  says: the lock\n"
+
+    def test_a_contradiction_counts_when_the_reader_numbers_it_or_opens_it_with_the_statement(self):
+        for head in (f"1. contradicted:\n  text: {self.CACHE}\n", f'contradicted: "{self.CACHE}"\n', f"**2) contradicted:** {self.CACHE}\n"):
+            code, out = self.quotes(f"{head}{self.LOCK}\nchecked: 5 statements, contradicted: 1, no source: 0\n")
+            self.assertEqual(code, 1, out)
+            self.assertIn(f'CONTRADICTED "{self.CACHE}"', out)
+            self.assertIn("FIX: 1 contradiction counts.", out)
+
+    def test_each_statement_under_one_name_is_a_block(self):
+        code, out = self.quotes(f"contradicted:\n- text: {self.CACHE}\n{self.LOCK}- text: The 504 errors come in bursts\n{self.LOCK}\n"
+                                "checked: 5 statements, contradicted: 2, no source: 0\n")
+        self.assertEqual(code, 1, out)
+        self.assertIn("FIX: 2 contradictions count.", out)
+
+    def test_a_contradiction_that_cannot_be_read_does_not_pass(self):
+        # the reader's own last line says how many there are
+        code, out = self.quotes(f"## Contradicted\n{self.CACHE} The notes say it was the lock.\n\n"
+                                "**checked:** 5 statements, **contradicted:** 1, no source: 0\n")
+        self.assertEqual(code, 2, out)
+        self.assertRegex(out.strip().splitlines()[-1], "^FIX: 1 contradiction could not be read.*ask the reader again")
+        code, out = self.quotes(f"contradicted:\n  text: {self.CACHE}\n{self.LOCK}\ncontradicted: The 504 errors, which come in bursts\n\n"
+                                "checked: 5 statements, 2 contradicted, 0 no source\n")
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out.strip().splitlines()[-1], "^FIX: 1 contradiction counts; 1 contradiction could not be read")
+
+    def test_a_statement_with_no_source_that_cannot_be_read_is_warned_of(self):
+        code, out = self.quotes('no source: "Maria will own the follow-up by 20 March." (looked for: an owner)\n\n'
+                                "checked: 5 statements, contradicted: 0, no source: 3\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn('NO SOURCE "Maria will own the follow-up by 20 March.', out)
+        self.assertIn("WARNING the reply counts 2 more statements with no source than could be read", out)
+        self.assertIn("OK: no contradiction counts; 1 statement with no source.", out)
+
+    def test_a_count_after_a_name_is_no_statement(self):
+        for none in ("contradicted: none\nno source: 0\n", "contradicted:\n  none\n\nno source: none found.\n",
+                     "no source: 0 statements, contradicted: 0 (I read notes.md only)\n"):
+            code, out = self.quotes(none + "\nchecked: 5 statements, contradicted: 0, no source: 0\n")
+            self.assertEqual(code, 0, out)
+            self.assertNotIn("NO SOURCE", out)
+            self.assertNotIn("WARNING", out)
+
     def test_a_clean_reply_passes_and_prose_opens_no_block(self):
         code, out = self.quotes("Contradicted statements: none were found.\nchecked: 5 statements, contradicted: 0, no source: 0\n")
         self.assertEqual(code, 0, out)
