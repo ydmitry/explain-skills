@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -75,6 +76,27 @@ class OneCommand(unittest.TestCase):
         code, out = run(E, self.text, "--after-read")
         self.assertEqual(code, 0)
         self.assertIn("sentences: not checked after a read", out)
+
+    def test_after_a_read_a_page_made_before_the_fix_is_a_warning(self):
+        self.text.write_text(GOOD.replace("5 times", "7 times"))
+        run("render-page/scripts/render.py", self.text)
+        page = self.root / "text.html"
+        os.utime(page, (page.stat().st_mtime - 60,) * 2)
+        self.text.write_text(GOOD)
+        code, out = run(E, self.text, "--after-read")
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN older-than-the-text text.html", out)
+        self.assertTrue(self.last(out).startswith("OK: nothing to fix, 1 warning."), out)
+        self.assertNotIn("older-than-the-text", run(E, self.text)[1])
+        run("render-page/scripts/render.py", self.text)
+        self.assertNotIn("WARN", run(E, self.text, "--after-read")[1])
+
+    def test_after_a_read_slides_made_before_the_fix_are_a_warning(self):
+        slides = self.root / "slides.html"
+        slides.write_text("made from slides.md")
+        os.utime(slides, (slides.stat().st_mtime - 60,) * 2)
+        self.text.write_text(GOOD)
+        self.assertIn("WARN older-than-the-text slides.html", run(E, self.text, "--after-read")[1])
 
     def test_the_sources_folder_is_checked_when_given(self):
         self.text.write_text(GOOD)
