@@ -353,6 +353,31 @@ class Place(Folder):
         self.assertIn(f"![{new}](figures/text/fig-1.svg)", text)
         self.assertEqual(text.count("!["), 1)
 
+    def test_the_image_line_of_a_figure_that_got_another_number_is_replaced(self):
+        """A mark added above a placed one: the second mark's own line still names fig-1.svg."""
+        self.draw(brief=None)
+        run(F, "place", self.text)
+        added = "The checks run after each push."
+        self.text.write_text(self.text.read_text().replace("# Title\n", f"# Title\n\nFigure: {added}\n"))
+        (self.figs / "fig-1.svg").rename(self.figs / "fig-2.svg")
+        self.draw(brief=None)
+        code, out = run(F, "place", self.text)
+        self.assertEqual(code, 0, out)
+        want = (f"# Title\n\n![{added}](figures/text/fig-1.svg)\n\nFigure: {added}\n\nThe fix changed the checks.\n\n"
+                f"![{CLAIM}](figures/text/fig-2.svg)\n\nFigure: {CLAIM}\n\nMore text.\n")
+        self.assertEqual(self.text.read_text(), want)
+        # a text that an earlier version of this script left with both lines is mended too
+        self.text.write_text(want.replace(f"![{CLAIM}]", f"![{CLAIM}](figures/text/fig-1.svg)\n\n![{CLAIM}]"))
+        self.assertEqual(run(F, "place", self.text)[0], 0)
+        self.assertEqual(self.text.read_text(), want)
+
+    def test_a_picture_of_the_writers_own_above_a_mark_stays(self):
+        self.draw(brief=None)
+        for own in ("![The old page.](shots/before.png)", "![A figure of another text.](figures/guide/fig-3.svg)"):
+            self.text.write_text(TEXT.replace("Figure: ", f"{own}\n\nFigure: "))
+            self.assertEqual(run(F, "place", self.text)[0], 0)
+            self.assertIn(f"{own}\n\n![{CLAIM}](figures/text/fig-1.svg)\n\nFigure: ", self.text.read_text())
+
 
 class Tokens(unittest.TestCase):
     """The ratios the colour reference states hold for the values in tokens.css."""
