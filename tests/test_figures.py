@@ -572,6 +572,20 @@ class TwoLabelsNearEachOther(Folder):
         self.assertIn("NOTE fig-1: text-collision", out)
         self.assertIn("move", out)
 
+    @unittest.skipUnless(HAS_BROWSER, "the playwright package is not installed")
+    def test_slanted_labels_are_measured_along_their_slant(self):
+        def slanted(step):
+            days = "".join(f'<text transform="translate({150 + i * step} 40) rotate(-45)" text-anchor="end">{day}</text>'
+                           for i, day in enumerate(("Monday", "Tuesday", "Wednesday", "Thursday")))
+            self.draw(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 160" font-family="sans-serif" font-size="14">{days}</svg>', None)
+            return run(F, "check", self.text)
+        code, out = slanted(40)                 # the upright boxes around them overlap, the labels do not
+        self.assertIn(", sizes measured.", out)
+        self.assertNotIn("text-collision", out)
+        self.assertEqual(code, 0, out)
+        code, out = slanted(12)                 # here each label lies on the one before it
+        self.assertIn("PROBLEM fig-1: text-collision", out)
+
     def test_two_lines_on_one_x_are_no_warning(self):
         self.draw(self.NEAR.replace('x="27" y="103"', 'x="24" y="103"'))
         code, out = run(F, "check", self.text)
