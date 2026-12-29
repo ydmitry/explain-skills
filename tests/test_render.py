@@ -103,6 +103,18 @@ class Render(Folder):
         self.assertIn("guard --strict a &lt; b", html)
         self.assertRegex(flat, r"<blockquote> ?<p>A header that fails is never registered\.</p> ?</blockquote>")
 
+    def test_bullets_after_a_numbered_list_are_a_list_of_their_own(self):
+        for gap in ("\n", ""):
+            code, out, html = self.render(f"# T\n\n1. Parse.\n2. Run.\n{gap}- a log\n- a page\n{gap}3. Stop.\n")
+            self.assertEqual(code, 0, out)
+            self.assertIn("<ol>\n<li>Parse.</li>\n<li>Run.</li>\n</ol>\n<ul>\n<li>a log</li>\n<li>a page</li>\n</ul>\n"
+                          '<ol start="3">\n<li>Stop.</li>\n</ol>', html)
+            code, out = run(C, self.page, self.text, "--no-measure")
+            self.assertEqual(code, 0, out)
+        code, out, html = self.render("# T\n\n```python\nretries = 3\n```\n\n1. `retries = 3` caps the attempts.\n\n- An ordinary bullet.\n")
+        self.assertEqual(code, 0, out)                          # no hint of the code above it
+        self.assertIn("<ul>\n<li>An ordinary bullet.</li>\n</ul>", html)
+
     def test_the_figure_stands_inline_with_the_marks_sentence_above_it(self):
         code, out, html = self.render()
         self.assertIn('id="fig-1"', html)
