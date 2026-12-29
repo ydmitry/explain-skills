@@ -86,7 +86,7 @@ def read_slides(text: str):
             continue
         if fenced:
             continue
-        head = re.match(r"(#{1,2})\s+(.*?)\s*#*\s*$", line)
+        head = re.match(r"(#{1,2})\s+(.*?)(?:\s+#+)?\s*$", line)
         if head and len(head.group(1)) == 1 and title is None and cur is None:
             title = plain(head.group(2))
             continue
