@@ -3,7 +3,8 @@
 
 SLIDES is a Markdown file: a `# ` title, then one `## ` heading for each slide. In a slide, `Takeaway:` is
 its takeaway, `Figure:` marks its figure (fig-N.svg in figures/<name of the file>/ beside it, or DIR),
-`Notes:` is for the speaker and `Key: yes` marks a key slide.
+`Notes:` is for the speaker and `Key: yes` marks a key slide. A takeaway and notes may run over several lines,
+up to a blank one.
 
 The presentation is one HTML file that asks the network for nothing. It says what the slides say: the only
 words it adds are each slide's number and two switches.
@@ -31,7 +32,7 @@ if not (PAGE_SKILL / "render.py").is_file():
 sys.path.insert(0, str(PAGE_SKILL))
 import render  # noqa: E402
 
-FIELD = re.compile(r"(Takeaway|Notes|Key):\s*(.*?)\s*$")
+FIELD = re.compile(r"(Takeaway|Notes|Key(?=:\s*(?i:yes|no|true|false)\s*$)):\s*(.*?)\s*$")     # "Key: P is passed" is no mark
 CARD = (1366, 1000)   # the proportion a chat shows a picture in without cutting it; saved at twice this size
 
 
@@ -49,7 +50,7 @@ class Deck(render.Page):
 
 
 def read(lines: list, skipped: int):
-    """(the title's line index or None, the lines of the title slide, the slides). A slide: line (in the
+    """(the title's line index or None, the title slide with its body and notes, the slides). A slide: line (in the
     file, from 1), title, body [(line, text)], takeaways [(line, text)], notes, key."""
     title_at, cover, slides, cur, fenced = None, [], [], None, False
     for i, line in enumerate(lines):
@@ -60,20 +61,42 @@ def read(lines: list, skipped: int):
             head = re.match(r"(#{1,2})\s+(.*?)\s*#*\s*$", line)
             if head and len(head.group(1)) == 1 and title_at is None and cur is None:
                 title_at = i
+                cur = front = {"body": cover, "notes": []}
                 continue
             if head and len(head.group(1)) == 2:
                 cur = {"line": no, "title": head.group(2), "body": [], "takeaways": [], "notes": [], "key": False}
                 slides.append(cur)
                 continue
             field = FIELD.match(line) if cur is not None else None
+            if field and not slides and field.group(1) != "Notes":
+                field = None                                # the title slide has notes, and no other field
             if field and field.group(1) == "Key":
                 cur["key"] = field.group(2).lower() in ("yes", "true")
                 continue
             if field:
-                cur["takeaways" if field.group(1) == "Takeaway" else "notes"].append((no, field.group(2)))
+                cur["takeaways" if field.group(1) == "Takeaway" else "notes"].append((no, whole(field, lines, i)))
                 continue
         (cover if cur is None else cur["body"]).append((no, line))
-    return title_at, cover, slides
+    return title_at, {"body": cover, "notes": []} if title_at is None else front, slides
+
+
+def whole(field, lines: list, i: int) -> str:
+    """The text of the field that line i opens, with the lines right under it that are more of it; those are blanked, so that
+    nobody reads them again. A field is a paragraph; notes may hold a list too, and it keeps its lines."""
+    said = field.group(2)
+    for j in range(i + 1, len(lines)):
+        line, item = lines[j], render.ITEM.match(lines[j])
+        if item and (item.group(2)[:-1] in ("", "1") or "\n" in said or not said):      # a year that a line break puts first opens no list
+            if field.group(1) != "Notes":
+                break
+            said += "\n" + line
+        else:
+            table = "|" in line and j + 1 < len(lines) and render.ROW_RULE.match(lines[j + 1])
+            if not line.strip() or table or FIELD.match(line) or render.IMAGE.match(line.strip()) or not item and render.Page.starts_block(line):
+                break
+            said = f"{said} {line.strip()}" if said else line.strip()
+        lines[j] = ""
+    return said
 
 
 def blocks(deck: Deck, numbered: list) -> str:
@@ -87,6 +110,12 @@ def blocks(deck: Deck, numbered: list) -> str:
         if no is not None:
             run_.append((no, line))
     return "\n".join(o for o in out if o)
+
+
+def aside(deck: Deck, notes: list) -> str:
+    """The HTML of a slide's notes, or nothing."""
+    return "".join('<aside class="notes">' + (deck.blocks(t.split("\n"), no, tight=True) if "\n" in t else deck.inline(t, no)) + "</aside>\n"
+                   for no, t in notes)
 
 
 def present(path: Path, figures: Path = None):
@@ -104,19 +133,18 @@ def present(path: Path, figures: Path = None):
         head = re.match(r"#\s+(.*?)\s*#*\s*$", lines[title_at]).group(1)
         body = deck.inline(head, skipped + title_at + 1)
         deck.title = html.unescape(re.sub(r"<[^>]+>", "", body))
-        under = blocks(deck, cover)
+        under = blocks(deck, cover["body"])
         out.append(f'<section class="slide cover" id="slide-0">\n<div class="in">\n<h1>{body}</h1>\n'
-                   + (f'<div class="body">\n{under}\n</div>\n' if under else "") + "</div>\n</section>")
+                   + (f'<div class="body">\n{under}\n</div>\n' if under else "") + aside(deck, cover["notes"]) + "</div>\n</section>")
     for n, s in enumerate(slides, 1):
         if len(s["takeaways"]) != 1:
             deck.error(s["line"], f"the slide has {len(s['takeaways']) or 'no'} `Takeaway:` line{'s' if s['takeaways'] else ''}; it needs one")
         body = blocks(deck, s["body"])
         take = "\n".join(f'<p class="takeaway">{deck.inline(t, no)}</p>' for no, t in s["takeaways"])
-        notes = "\n".join(f'<aside class="notes">{deck.inline(t, no)}</aside>' for no, t in s["notes"])
         out.append(f'<section class="slide{" key" if s["key"] else ""}" id="slide-{n}">\n<div class="in">\n'
                    f'<div class="count" data-chrome style="--at:{n / len(slides):.4f}">{n} / {len(slides)}</div>\n'
                    f'<h2>{deck.inline(s["title"], s["line"])}</h2>\n<div class="body">\n{body}\n</div>\n{take}\n'
-                   + (notes + "\n" if notes else "") + "</div>\n</section>")
+                   + aside(deck, s["notes"]) + "</div>\n</section>")
     if deck.errors:
         return None, deck, slides
     page = (HERE.parent / "assets" / "deck.html").read_text()

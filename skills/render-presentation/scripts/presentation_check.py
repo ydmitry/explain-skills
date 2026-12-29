@@ -62,7 +62,7 @@ def slide_words(path: Path) -> list:
             out.append(line)
         return out + ["```"] * fenced
 
-    parts = ([lines[title_at]] if title_at is not None else []) + shown(cover)
+    parts = ([lines[title_at]] if title_at is not None else []) + shown(cover["body"]) + [t for _, t in cover["notes"]]
     for s in slides:
         parts += ["## " + s["title"]] + shown(s["body"]) + [t for _, t in s["takeaways"]] + [t for _, t in s["notes"]]
     return page_check.text_words("\n".join(parts))
