@@ -461,6 +461,7 @@ class ReferenceExamples(unittest.TestCase):
         self.assertEqual(failed, [], "\n" + "\n".join(failed))
 
 
+@unittest.skipUnless(HAS_BROWSER, "the playwright package is not installed")
 class RelativePaths(Folder):
     def test_the_check_measures_when_the_text_is_given_by_a_relative_path(self):
         self.draw()
@@ -482,6 +483,7 @@ class Width(Folder):
         self.assertEqual(code, 0, out)
 
 
+@unittest.skipUnless(HAS_BROWSER, "the playwright package is not installed")
 class TwoLabelsNearEachOther(Folder):
     NEAR = GOOD.replace('<text class="lbl" x="184" y="84">all 8 pass</text>',
                         '<text class="lbl" x="27" y="103">all 8 pass</text>')
@@ -587,7 +589,8 @@ class DrawnValues(Folder):
 
     def test_cells_are_counted(self):
         def cells(on):
-            row = "".join(f'<rect x="{24 + i * 10}" y="100" width="8" height="8"{" data-on=\"\"" if i < on else ""} style="fill:var(--ok)"/>' for i in range(8))
+            mark = ' data-on=""'  # no backslash inside an f-string's braces before Python 3.12
+            row = "".join(f'<rect x="{24 + i * 10}" y="100" width="8" height="8"{mark if i < on else ""} style="fill:var(--ok)"/>' for i in range(8))
             return GOOD.replace("</svg>", f'<g data-value="3" data-of="8">{row}</g>\n</svg>')
         self.draw(cells(3))
         self.assertNotIn("value-", self.check()[1])
