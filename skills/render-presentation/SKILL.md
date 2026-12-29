@@ -66,9 +66,9 @@ A last line that starts with `OK` means four things:
 - **The page is what the script makes of the slides now.** Nobody edited it, and neither the slides nor a figure changed since.
 - **The words a reader sees are the words of the slides,** slide by slide.
 - **The page asks the network for nothing,** and holds one figure for each mark.
-- **Measured in a headless browser:** every slide fits a screen of 1366 by 1000 and one of 1280 by 720, no label of a figure is drawn under 9.5 pixels there, and on a phone the page is not wider than the screen.
+- **Measured in a headless browser:** every slide fits a screen of 1366 by 1000 and one of 1280 by 720, no label of a figure is drawn under 9.5 pixels there, and on a phone the page is not wider than the screen. No picture in `cards/` cuts off a table or a line of code.
 
-A slide that holds more than fits is `slide-overflow`. **Fix it yourself, in the file of slides: split the slide into two or three,** each with the title and a takeaway, and make the page again. A split drops nothing, so it needs nobody's word. Cut words or rows only when the user says which. A line `WARN card-stale` means a picture is older than the slides: run step 1 with `--png` again.
+A slide that holds more than fits is `slide-overflow`. **Fix it yourself, in the file of slides: split the slide into two or three,** each with the title and a takeaway, and make the page again. A split drops nothing, so it needs nobody's word. Cut words or rows only when the user says which. `card-cut-off` is a table or a line of code that the page scrolls sideways and a picture cuts off: break the line, or split the slide. A line `WARN card-stale` means a picture is older than the slides: run step 1 with `--png` again.
 
 The measured part needs the `playwright` package. Without it the last line says `sizes not measured`: say in your report that the slides were not measured.
 

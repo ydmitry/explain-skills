@@ -12,6 +12,8 @@ measured. Exit 0 when there is no problem.
   network         the page would ask the network for a file.
   figures         the page does not hold one figure for each mark.
   slide-overflow  (measured) on a screen of 1366 by 1000 or 1280 by 720 a slide holds more than fits it.
+  card-cut-off    (measured) a table or a line of code is wider than the picture of its slide in cards/. On the page
+                  it scrolls. A warning when the slide is marked key and has no picture yet.
   small-text      (measured) on one of those screens a label of a figure is drawn under 9.5 pixels.
   overflow        (measured) on a phone held upright the page is wider than the screen.
   console         (measured) the page's script reported an error.
@@ -39,6 +41,9 @@ FITS = """() => [...document.querySelectorAll('.slide')].flatMap(s => {
     const inn = s.querySelector('.in'), body = s.querySelector('.body');
     const over = (el) => el && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
     return over(inn) || over(body) ? [s.id.replace('slide-', '')] : []; })"""
+CUT = """() => [...document.querySelectorAll('.slide')].flatMap(s => {
+    const el = [...s.querySelectorAll('.scroll, pre')].find(e => e.scrollWidth > e.clientWidth + 1);
+    return el ? [[+s.id.replace('slide-', ''), el.matches('pre'), el.scrollWidth, el.clientWidth]] : []; })"""
 SMALL = """(min) => [...document.querySelectorAll('.fig svg')].flatMap(svg => {
     const vb = svg.viewBox.baseVal, r = svg.getBoundingClientRect();
     const scale = vb && vb.width && vb.height ? Math.min(r.width / vb.width, r.height / vb.height) : 1;
@@ -68,8 +73,14 @@ def slide_words(path: Path) -> list:
     return page_check.text_words("\n".join(parts))
 
 
-def measure(page_path: Path):
-    """(problems, warnings, why it did not run)."""
+def cut_off(n: int, code: bool, wide: int, room: int, made: bool) -> tuple:
+    return ("card-cut-off", (f"card-{n}.png cuts off " if made else f"a picture of slide {n} would cut off ") + ("a line of code" if code else "a table")
+            + f" on the right: it is {wide} px wide and has room for {room}, and a picture cannot be scrolled. "
+            + ("Break or shorten the line" if code else "Take out or shorten a column") + ", or split the slide")
+
+
+def measure(page_path: Path, cards: set, keys: set):
+    """(problems, warnings, why it did not run). `cards` are the slides that have a picture, `keys` those marked key."""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -94,6 +105,9 @@ def measure(page_path: Path):
                 else:
                     found += [("slide-overflow", f"slide {n} holds more than fits a screen of {width} by {height}: cut words, "
                                "or split the slide") for n in page.evaluate(FITS)]
+                    for n, *cut in page.evaluate(CUT) if (width, height) == present.CARD else []:
+                        if n in cards | keys:
+                            (found if n in cards else warned).append(cut_off(n, *cut, n in cards))
                     found += [("small-text", f"on a screen of {width} by {height} {s}") for s in small]
                 found += [("console", e) for e in errors]
                 page.close()
@@ -136,7 +150,7 @@ def main(argv=None) -> int:
             return 2
     html_text = a.page.read_text()
     problems = []
-    fresh, deck, _ = present.present(a.slides, a.figures)
+    fresh, deck, slides = present.present(a.slides, a.figures)
     if fresh is None:
         problems.append(("not-the-render", f"the slides do not render now: {deck.errors[0][1]} (line {deck.errors[0][0]})"))
     elif fresh != html_text:
@@ -154,7 +168,8 @@ def main(argv=None) -> int:
     warnings = stale_cards(a.page, a.slides, a.figures or a.slides.parent / "figures" / a.slides.stem)
     measured = False
     if not a.no_measure:
-        found, warned, why = measure(a.page)
+        cards = {int(c.stem[5:]) for c in (a.page.parent / "cards" / a.slides.stem).glob("card-*.png") if c.stem[5:].isdigit()}
+        found, warned, why = measure(a.page, cards, {n for n, s in enumerate(slides, 1) if s["key"]})
         if found is None:
             print(f"NOTE measured checks did not run: {why}")
         else:

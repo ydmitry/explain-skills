@@ -175,6 +175,33 @@ class Check(Folder):
         self.assertEqual(code, 0, out)
         self.assertIn(" words, sizes measured.", out)
 
+    WIDE = {"a line of code": "```\nguard(" + "header, " * 20 + ")\n```\n",
+            "a table": "|" + " a_long_name_of_a_check |" * 9 + "\n|" + "---|" * 9 + "\n|" + " pass |" * 9 + "\n"}
+
+    @unittest.skipUnless(HAS_BROWSER, "needs the playwright package")
+    def test_measured_a_picture_that_cuts_off_a_table_or_code_is_a_problem(self):
+        for what, block in self.WIDE.items():
+            (self.dir / "slides.md").write_text(SLIDES.replace("1. Parse the header.\n2. Run the guard.\n", block))
+            self.assertIn("1 of 1 card made.", self.present("--png", "2")[1])
+            code, out = self.check()
+            self.assertEqual(code, 1, out)
+            self.assertIn(f"PROBLEM card-cut-off card-2.png cuts off {what}", out)
+            self.assertIn("FIX: 1 problem.", out)
+
+    @unittest.skipUnless(HAS_BROWSER, "needs the playwright package")
+    def test_measured_a_wide_table_scrolls_on_the_page_and_a_key_slide_is_warned_of(self):
+        wide = SLIDES.replace("1. Parse the header.\n2. Run the guard.\n", self.WIDE["a table"])
+        (self.dir / "slides.md").write_text(wide)
+        self.present("--png", "1")                        # a picture of another slide
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("card-cut-off", out)
+        (self.dir / "slides.md").write_text(wide.replace("Takeaway: The order is the fix.\n", "Takeaway: The order is the fix.\nKey: yes\n"))
+        self.present("--png", "1")
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN card-cut-off a picture of slide 2 would cut off a table", out)
+
     @unittest.skipUnless(HAS_BROWSER, "needs the playwright package")
     def test_measured_a_slide_too_full_for_its_frame_is_a_problem(self):
         rows = "".join(f"| check number {i} | fail | pass |\n" for i in range(40))
