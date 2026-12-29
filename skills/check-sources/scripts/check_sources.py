@@ -37,6 +37,8 @@ DAY_MON = re.compile(rf"(?<![\d.,])(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?{MON}
 MON_DAY = re.compile(rf"(?<![a-z]){MON}\s+(\d{{1,2}})(?:st|nd|rd|th)?(?!\d)", re.I)
 NUM = re.compile(r"(?<![\d.,])\d+(?:[.,]\d+)*")
 WEEKDAY = re.compile(r"\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+(\d{1,2})(?:st|nd|rd|th)?\b", re.I)
+# A letter or a digit of a script that puts spaces between words: not Thai, Lao, Burmese, Khmer, Japanese or Chinese
+SIGN = r"[^\W_\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3005-\u30ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9f\U00020000-\U0003ffff]"
 FIELD = re.compile(r"(text|source|at|says|looked for)\s*:\s*(.*)", re.I)
 HEAD = re.compile(r"(contradicted|no source)\s*:\s*(.*)", re.I)
 
@@ -194,7 +196,7 @@ def gather(a):
                 problems.append(f"{r.get('id')}: its source is gone: {r.get('source')}")
             else:
                 files.append(p)
-                if norm(str(r.get("quote", ""))) not in norm(p.read_text(errors="replace")):
+                if not whole(norm(str(r.get("quote", ""))), norm(p.read_text(errors="replace"))):
                     problems.append(f"{r.get('id')}: its quote is no longer in {r.get('source')}")
         files += sorted((folder / "snapshots").glob("*.txt"))
     for s in a.source or []:
@@ -364,6 +366,22 @@ def quoted(text: str) -> list:
     return [(i, q) for i, q in out if len(q.split()) >= 4 and q.strip(" .") not in heads]
 
 
+def inside(s: str, i: int, after: str = SIGN) -> bool:
+    """Is the place i of s inside a number or a word: "5|0", "1|.5", "un|reliable", "NO_|CACHE"? It is not after an escape
+    of a JSON source (`\\n|The`), nor between two parts of a saved page that were run together (`Important|Publishing`)."""
+    before = re.sub(r"\\(?:[a-z]|u[\da-fA-F]{4})\Z", " ", s[max(0, i - 9):i])
+    return bool(re.search(rf"\d[.,]\0\d|\d\0[.,]\d|(?![a-z]\0[A-Z]){SIGN}_*\0_*{after}", before + "\0" + s[i:i + 9]))
+
+
+def whole(words: str, source: str) -> bool:
+    """Do the words stand in the source, at one place at least not cut out of a longer number or word? A Korean word may
+    end before its particle."""
+    at = source.find(words)
+    while at != -1 and (inside(source, at) or inside(source, at + len(words), rf"(?![\uac00-\ud7a3]){SIGN}")):
+        at = source.find(words, at + 1)
+    return at != -1
+
+
 def lookup(quote: str, source: str) -> str:
     """`found`, `near` or `not found`, for a quote against the sources as one normalised text. A quote cut with
     dots is found when each piece is; a capital first letter and punctuation at the ends do not matter."""
@@ -371,7 +389,7 @@ def lookup(quote: str, source: str) -> str:
     parts = [x for x in parts if len(x.split()) >= 2]
 
     def stands(x: str) -> bool:
-        return x in source or x[:1].lower() + x[1:] in source or x[:1].upper() + x[1:] in source
+        return any(whole(y, source) for y in (x, x[:1].lower() + x[1:], x[:1].upper() + x[1:]))
     if parts and all(stands(x) for x in parts):
         return "found"
     a, b = quote.lower().split(), source.lower().split()
