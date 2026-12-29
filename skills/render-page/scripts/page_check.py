@@ -109,6 +109,7 @@ class Seen(HTMLParser):
 def text_words(text: str, title=None) -> list:
     """The words of a Markdown text as a reader of the rendered page meets them."""
     lines, _ = render.strip_front(text)
+    read = 0                        # up to this line each `&lt;` is the character that the page shows
     out, fence = [], ""             # fence: the marks that opened a code block; as many or more close it
     if title:
         out += words(title)
@@ -129,7 +130,11 @@ def text_words(text: str, title=None) -> list:
             continue
         if re.match(r"\s{0,3}([-*_])(\s*\1){2,}\s*$", line):
             continue
-        line = re.sub(r"^Figure:\s+", "", line)
+        if i >= read:               # by paragraph: code, where `&lt;` is only letters, may run over a line end. A sign turns into a comma, which marks nothing
+            ends = lambda l: not l or l[0] == "|" or render.Page.starts_block(l)
+            read = next((k for k in range(i + 1, len(lines)) if ends(lines[k].lstrip("> "))), len(lines))
+            lines[i:read] = render.characters("\n".join(lines[i:read]), lambda c: c if WORD.match(c) or c == "#" else ",").split("\n")
+        line = re.sub(r"^Figure:\s+", "", lines[i])
         line = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", line)
         line = re.sub(r"^(?:>\s?)+", "", line)
         line = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", line)
