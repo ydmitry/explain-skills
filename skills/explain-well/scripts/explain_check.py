@@ -8,7 +8,8 @@ each section: its links, quotes, figures and pictures (`evidence.py`, warnings t
 one line for each check, then a last line that starts OK or FIX and names the checks that still list something.
 Exit 0 when none does.
 
---after-read leaves the comparison with the copy out: a fix for a reader adds what the sentence pass may not.
+--after-read leaves the comparison with the copy out: a fix for a reader adds what the sentence pass may not. It
+warns of a page, or of slides, beside the text that were made before the text's last change.
 """
 import subprocess
 import sys
@@ -61,6 +62,12 @@ def main() -> int:
         ran.append("pointers")
         lines.append(f"pointers: {warned} fact{'s' if warned != 1 else ''} with no pointer to its source, listed above" if warned
                      else "pointers: every stated fact points at its source")
+    for page in (text.with_suffix(".html"), text.with_name("slides.html")) if after else ():
+        if page.is_file() and page.stat().st_mtime < text.stat().st_mtime:
+            print(f"--- pages\nWARN older-than-the-text {page.name} was made before the text's last change and does not show it. Correct "
+                  "its figures and slides, then make and check it again.")
+            lines.append(f"{page.name}: older than the text, listed above")
+            warned += 1
     _, out = run("explain-well/scripts/evidence.py", text)
     listed = [l for l in out.splitlines() if l.startswith("WARN")]
     table = [l for l in out.splitlines() if not l.startswith(("WARN", "OK", "FIX", "In the text:"))]
