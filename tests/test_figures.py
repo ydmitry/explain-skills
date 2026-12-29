@@ -297,6 +297,60 @@ class Check(Folder):
         self.assertIn("PROBLEM extra-file", out)
         self.assertIn("fig-2.svg", out)
 
+    OTHER = "A request that fails is tried again, and then the caller gets the error."
+
+    def two_placed(self, svg):
+        self.text.write_text(TEXT + f"\nFigure: {self.OTHER}\n")
+        self.draw(svg, None)
+        self.draw(svg, None, "fig-2.svg")
+        code, out = run(F, "place", self.text)
+        self.assertEqual(code, 0, out)
+
+    def test_a_drawing_under_the_claim_of_another_mark_is_a_problem(self):
+        for svg in (FREE, GOOD):
+            self.two_placed(svg)
+            text = self.text.read_text().replace(f"Figure: {CLAIM}", "Figure: @").replace(f"Figure: {self.OTHER}", f"Figure: {CLAIM}")
+            self.text.write_text(text.replace("Figure: @", f"Figure: {self.OTHER}"))
+            one, two = self.figs / "fig-1.svg", self.figs / "fig-2.svg"
+            before = one.read_text()
+            code, out = self.check()
+            self.assertIn("PROBLEM fig-1: another-marks-drawing", out)
+            self.assertIn("PROBLEM fig-2: another-marks-drawing", out)
+            self.assertEqual(run(F, "place", self.text)[0], 1)
+            self.assertEqual(one.read_text(), before)
+            one.write_text(re.sub(r' aria-label="[^"]*"', "", before))                 # the maker says: drawn anew for this mark
+            self.assertNotIn("fig-1: another-marks-drawing", self.check()[1])
+            one.write_text(before)
+            one.rename(self.figs / "x"), two.rename(one), (self.figs / "x").rename(two)
+            code, out = self.check()
+            self.assertNotIn("another-marks-drawing", out)
+            self.assertEqual(code, 0, out)
+
+    def test_a_label_its_maker_wrote_and_a_reworded_mark_are_no_finding(self):
+        self.two_placed(FREE)
+        self.draw(FREE.replace('aria-labelledby="t"', f'aria-label="{self.OTHER}"'), None)      # drawn anew, not placed yet
+        self.text.write_text(self.text.read_text().replace(f"Figure: {self.OTHER}", "Figure: A request that fails is tried again, then the caller sees it."))
+        code, out = self.check()
+        self.assertEqual(self.last(out), "OK: nothing to fix. Checked: 2 marks, sizes not measured.")
+        self.assertEqual(run(F, "place", self.text)[0], 0)
+        self.assertIn('aria-label="A request that fails is tried again, then the caller sees it."', (self.figs / "fig-2.svg").read_text())
+
+    def test_a_mark_that_now_claims_something_else_is_a_warning_until_it_is_placed(self):
+        self.two_placed(FREE)
+        self.text.write_text(self.text.read_text().replace(f"Figure: {self.OTHER}", "Figure: The nightly job reads the queue first."))
+        code, out = self.check()
+        self.assertIn("WARN fig-2: mark-rewritten", out)
+        self.assertNotIn("fig-1: ", out)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(run(F, "place", self.text)[0], 0)
+        self.assertNotIn("mark-rewritten", self.check()[1])
+
+    def test_a_drawing_whose_mark_moved_up_is_to_be_renamed_not_removed(self):
+        self.two_placed(FREE)
+        self.text.write_text(self.text.read_text().replace(f"Figure: {CLAIM}\n\n", ""))
+        out = self.check()[1]
+        self.assertRegex(out, r"PROBLEM extra-file fig-2\.svg .*rename it to fig-1\.svg")
+
     def test_a_mark_that_shares_its_paragraph_is_a_problem(self):
         self.draw()
         self.text.write_text(TEXT.replace(f"\n\nFigure: {CLAIM}\n\n", f"\nFigure: {CLAIM}\n\n"))
