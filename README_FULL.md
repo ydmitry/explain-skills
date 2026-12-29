@@ -68,7 +68,7 @@ The pass rewords sentences and nothing else. Headings, lists, tables, bold and c
 It ships `scripts/prose_check.py`:
 
 - `scan` lists the lines that hold a known tell. It is a finder, not a grade.
-- `check` compares the file with a copy from before the pass and exits 0 only when the limits above held.
+- `check` compares the file with a copy from before the pass and exits 0 only when the limits above held. An added link is a note: it states nothing.
 
 ## keep-sources
 
