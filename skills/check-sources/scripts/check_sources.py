@@ -7,8 +7,8 @@
            --inline puts the text and the sources into the brief, for a reader that cannot open files.
     quotes REPLY TEXT [--sources FOLDER] [--source FILE ...]
            Read a reader's reply. A `contradicted` block counts only when its `text` words are in the text and
-           its `source` words are in a source. Exit 0 when no block counts, 1 when one does, 2 when the reply
-           cannot be read.
+           its `source` words are in a source. Exit 0 when no block counts, 1 when one does, 2 when the reply,
+           or a contradiction its `checked:` line counts, cannot be read.
     numbers TEXT [--sources FOLDER] [--source FILE ...]
            Only the numbers and dates of the text that stand in no source. Things to look at, not errors.
     shown  TEXT [--sources FOLDER] [--source FILE ...]
@@ -39,6 +39,7 @@ NUM = re.compile(r"(?<![\d.,])\d+(?:[.,]\d+)*")
 WEEKDAY = re.compile(r"\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+(\d{1,2})(?:st|nd|rd|th)?\b", re.I)
 FIELD = re.compile(r"(text|source|at|says|looked for)\s*:\s*(.*)", re.I)
 HEAD = re.compile(r"(contradicted|no source)\s*:\s*(.*)", re.I)
+NONE = re.compile(r"\W*(?:\d+(?![.,]?\d)|none|nothing)(?: (?:statements?|was|were|found|reported|to report))*\W*(?:[,;(].*)?", re.I)
 
 
 def norm(s: str) -> str:
@@ -278,20 +279,31 @@ def blocks(reply: str) -> list:
     """The reply as blocks: [{"kind": "contradicted" | "no source", "text": ..., "source": ..., ...}]."""
     out, cur = [], None
     for raw in reply.splitlines():
-        line = raw.strip().lstrip("-*#> ").replace("**", "").strip()
+        line = re.sub(r"^\d+[.)]\s+", "", raw.strip().lstrip("-*#> ").replace("**", "")).strip()
         head = HEAD.fullmatch(line)
-        # a block opens with its name alone on a line, or with its name and then a field
-        if head and (not head.group(2) or FIELD.match(head.group(2))):
+        # a block opens with its name: alone on a line, before a field, or before the statement; a count is no statement
+        if head and not NONE.fullmatch(head.group(2)):
             cur = {"kind": head.group(1).lower()}
             out.append(cur)
             line = head.group(2)
+            if line and not FIELD.match(line):
+                line = "text: " + line
         elif line.lower().startswith("checked"):
             cur = None
             continue
         m = FIELD.match(line)
         if cur is not None and m:
+            if m.group(1).lower() == "text" and "text" in cur:      # a second statement under one name
+                cur = {"kind": cur["kind"]}
+                out.append(cur)
             cur[m.group(1).lower()] = m.group(2).strip().strip("\"'“”‘’<>")
     return out
+
+
+def named(kind: str, end: str) -> int:
+    """How many statements of a kind the end of a reply, from its `checked:` line on, says there are."""
+    m = re.search(rf"{kind}[\s:=*`]+(\d+)|(\d+)\s+{kind}", end, re.I)
+    return int(m.group(1) or m.group(2)) if m else 0
 
 
 def quotes(a) -> int:
@@ -322,12 +334,20 @@ def quotes(a) -> int:
             print(f"NO SOURCE \"{b.get('text', '')[:90]}\" | looked for: {b.get('looked for', '')}")
     if not closed:
         print("WARNING the reply has no `checked:` line; it may be cut short")
+    end = reply[closed.start():] if closed else ""
+    whole = sum(b["kind"] == "contradicted" and bool(b.get("text") and b.get("source")) for b in found)
+    unread, unlisted = named("contradicted", end) - whole, named("no source", end) - sum(b["kind"] == "no source" for b in found)
+    if unlisted > 0:
+        print(f"WARNING the reply counts {plural(unlisted, 'more statement')} with no source than could be read; look into it")
     total = sum(b["kind"] == "contradicted" for b in found)
     more = ([f"{total - counted} reported but not counted"] if total > counted else []) \
         + ([f"{plural(len(found) - total, 'statement')} with no source"] if len(found) > total else [])
     head = f"FIX: {plural(counted, 'contradiction')} count{'s' if counted == 1 else ''}" if counted else "OK: no contradiction counts"
+    if unread > 0:
+        lost = f"{plural(unread, 'contradiction')} could not be read: ask the reader again, for one block each"
+        head = f"{head}; {lost}" if counted else f"FIX: {lost}"
     print("; ".join([head] + more) + ".")
-    return 1 if counted else 0
+    return 1 if counted else 2 if unread > 0 else 0
 
 
 def only_numbers(a) -> int:
