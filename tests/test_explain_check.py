@@ -56,6 +56,18 @@ class OneCommand(unittest.TestCase):
         code, out = run(E, self.text)
         self.assertIn("sentences: not checked, no copy from before the sentence pass", out)
 
+    def test_words_of_the_text_do_not_pass_for_a_missing_copy(self):
+        before = "# Retry policy\n\n## Restart when the header is missing\n\n**A failed charge is retried 5 times.** Each try waits 600 seconds.\n"
+        self.text.write_text(before)
+        run("deslop-prose/scripts/prose_check.py", "start", self.text)
+        for after in (before.replace("## Restart when", "## When").replace("5 times", "some times").replace("600 seconds", "a while"),
+                      before.replace("# Retry policy", "# No copy from before the start is missing, not found")):
+            self.text.write_text(after)
+            code, out = run(E, self.text)
+            self.assertEqual(code, 1, out)
+            self.assertIn("sentences: something to fix, listed above", out)
+            self.assertIn("ERROR heading changed or removed", out)
+
     def test_after_a_read_the_sentence_check_is_left_out(self):
         self.text.write_text(GOOD)
         run("deslop-prose/scripts/prose_check.py", "start", self.text)
