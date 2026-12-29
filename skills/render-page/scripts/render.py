@@ -372,7 +372,7 @@ class Page:
         tag = re.sub(r"\s(?:width|height|style)=(\"[^\"]*\"|'[^']*')", "", root.group(0))
         tag = tag[:-1].rstrip() + f' style="max-width:{width:g}px;min-width:{width * SHRINK:g}px">'
         svg = svg[:root.start()] + tag + svg[root.end():]
-        return f'<figure>\n<figcaption>{self.inline(raw, line)}</figcaption>\n<div class="fig">{svg}</div>\n</figure>'
+        return f'<figure>\n<figcaption>{self.inline(raw, line)}</figcaption>\n<div class="fig">{own_names(svg, fid)}</div>\n</figure>'
 
     def still(self, made: str, line: int) -> str:
         """A figure just as it goes into the page, or nothing when it could run or fetch there: `figures.py check` may never have seen it."""
@@ -501,6 +501,23 @@ def strip_front(text: str):
             if lines[i].strip() == "---":
                 return lines[i + 1:], i + 1
     return lines, 0
+
+
+def own_names(svg: str, fid: str) -> str:
+    """The figure with its id before each of its class names, in its shapes and in its styles: a rule of the page for `.bar` then passes over its `bar`."""
+    name, used = r"-?[^\W\d][\w-]*", set()
+
+    def shape(tag):
+        def names(m):
+            used.update(m[3].split())
+            return m[1] + m[2] + " ".join(re.sub(rf"^(?={name}$)", f"{fid}-", n) for n in m[3].split()) + m[2]
+        return re.sub(r"(\sclass=)([\"'])(.*?)\2", names, tag[0], flags=re.S)
+
+    def style(m):
+        rule = lambda sel: re.sub(rf"\.({name})", lambda n: f".{fid}-{n[1]}" if n[1] in used else n[0], sel[0])
+        return m[1] + re.sub(r"[^{}]+(?=\{)", rule, m[2]) + m[3]
+    svg = re.sub(r"<[a-zA-Z](?:[^>\"']|\"[^\"]*\"|'[^']*')*>", shape, svg)
+    return re.sub(r"(<style\b[^>]*>)(.*?)(</style>)", style, svg, flags=re.S)
 
 
 def token_css() -> str:

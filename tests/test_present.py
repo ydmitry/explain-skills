@@ -244,9 +244,18 @@ class Cards(Folder):
             page = browser.new_page(viewport={"width": 1366, "height": 1000})
             page.goto((self.dir / "slides.html").as_uri())
             page.evaluate("() => document.documentElement.setAttribute('data-card', '')")
-            shown = page.evaluate("() => getComputedStyle(document.querySelector('#fig-1 rect.bar')).display")
+            shown = page.evaluate("() => getComputedStyle(document.querySelector('#fig-1 rect')).display")
             browser.close()
         self.assertNotEqual(shown, "none")
+
+    def test_a_class_name_of_the_page_does_nothing_to_a_figures_shapes(self):
+        from util import touched, twins
+        self.present()
+        (self.dir / "figures" / "slides" / "fig-1.svg").write_text(twins(re.search(r"<style>(.*?)</style>", self.page(), re.S).group(1)))
+        self.present()
+        tried, found = touched(self.dir / "slides.html", "document.body.classList.add('notes')", "document.documentElement.setAttribute('data-card', '')")
+        self.assertGreater(tried, 40)
+        self.assertEqual("\n".join(found[:12]), "")
 
     def shown_on_a_card(self, selector):
         from playwright.sync_api import sync_playwright
