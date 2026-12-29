@@ -37,6 +37,14 @@ MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif"
 SHRINK = 0.8  # a figure is shown at its drawn size down to this share of it, then it scrolls sideways
 ROW_LINKS, ROW_SHARE = 3, 0.5  # a paragraph or an item with this many links, which hold this share of its words, is a row of chips
 SEP = re.compile(r"(</a>)([,;·|/])(\s+)(?=<a )")
+
+
+def inside(q: str) -> str:
+    """The pattern for what stands between two marks, with `q` a name for its backticks. Code is taken whole, so a mark in it closes
+    nothing; a backtick with no partner is a letter. Each character can be read in one way only, so a mark that never closes costs no time."""
+    return rf"(?:(?P<{q}>`+)(?!`)(?:(?:(?!(?P={q})).)+(?P={q})|(?!.*(?P={q})))|[^`])+?"
+
+
 INLINE = re.compile(
     r"(?P<code>(?P<cd>`+)(?P<ctext>.+?)(?P=cd))"
     r"|(?P<image>!\[[^\]]*\]\([^)]*\))"
@@ -44,9 +52,9 @@ INLINE = re.compile(
     r"|(?P<auto><(?P<aurl>(?:https?://|mailto:)[^>\s]+)>)"
     r"|(?P<note>\[\^[^\]]+\])"
     r"|(?P<tag></?[a-zA-Z][\w-]*(?:\s[^<>]*)?/?>|<!--)"
-    r"|(?P<bold>(?P<bd>\*\*|__)(?=\S)(?P<btext>.+?)(?<=\S)(?P=bd))"
-    r"|(?P<strike>~~(?=\S)(?P<stext>.+?)(?<=\S)~~)"
-    r"|(?P<ital>(?<![\w*])(?P<id>[*_])(?=\S)(?P<itext>.+?)(?<=\S)(?P=id)(?![\w*]))"
+    r"|(?P<bold>(?P<bd>\*\*|__)(?=\S)(?P<btext>" + inside("bq") + r")(?<=\S)(?P=bd))"
+    r"|(?P<strike>~~(?=\S)(?P<stext>" + inside("sq") + r")(?<=\S)~~)"
+    r"|(?P<ital>(?<![\w*])(?P<id>[*_])(?=\S)(?P<itext>" + inside("iq") + r")(?<=\S)(?P=id)(?![\w*]))"
     r"|(?P<esc>\\(?P<echar>[\\`*_{}\[\]()#+\-.!|<>~]))"
     r"|(?P<br> {2,}\n|\\\n)", re.S)
 
@@ -428,8 +436,8 @@ def own_look(root: str) -> str:
 
 def plain(md: str) -> str:
     md = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", md)
+    md = re.sub(rf"(`+).+?\1|(\*\*|__)({inside('q')})\2", lambda m: m[3] or m[0], md)   # the marks go, those in code stay
     md = re.sub(r"`+([^`]*)`+", r"\1", md)
-    md = re.sub(r"(\*\*|__)(.+?)\1", r"\2", md)
     return " ".join(md.split())
 
 
