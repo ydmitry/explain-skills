@@ -186,6 +186,15 @@ class Render(Folder):
         self.assertEqual(code, 0, out)
         self.assertIn("<h1>A note</h1>", html)
 
+    def test_two_spaces_or_a_backslash_at_a_line_end_break_the_line(self):
+        code, out, html = self.render("# T\n\n**Owner:** Ann  \n**State:** done\\\nand **closed  \ntoday**, one\nline.  \n\n- a  \n  b\n\n> c\\\n> d\\\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn("<p><strong>Owner:</strong> Ann<br>\n<strong>State:</strong> done<br>\nand <strong>closed<br>\ntoday</strong>, one line.</p>", html)
+        self.assertIn("<li><p>a<br>\nb</p></li>", html)
+        self.assertIn("<p>c<br>\nd\\</p>", html)                     # at the end of a paragraph there is nothing to break
+        code, out = run(C, self.page, self.text, "--no-measure")
+        self.assertEqual(code, 0, out)
+
     def test_settings_at_the_top_and_a_line_wrapped_paragraph(self):
         code, out, html = self.render("---\nname: x\n---\n\n# T\n\nOne line\nand its second half.\n")
         self.assertEqual(code, 0, out)
