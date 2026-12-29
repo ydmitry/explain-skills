@@ -26,7 +26,6 @@ from pathlib import Path
 SECTION = 40    # a section of this many words or more is warned when it has no link or no quote
 WIDTH = 40      # the width of the heading column
 
-FENCE = re.compile(r"\s*(```|~~~)")
 MARK = re.compile(r"Figure:\s+\S")
 IMAGE = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)[^)]*\)")
 LINK = re.compile(r"(?<!!)\[([^\]]+)\]\(\s*<?[^)\s>]+[^)]*\)")
@@ -39,12 +38,22 @@ ITEM = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
 NUMBER = re.compile(r"\d")
 
 
+def opened(line: str, was):
+    """The line that opened the code block a text is in after `line`, false outside one; `was` is the same before it. A block
+    closes only at a bare fence of its own sign, as long as its first or longer, less than four spaces further in: four
+    backticks can show three."""
+    run, top = (re.match(r"(\s*)(```+(?=[^`]*$)|~~~+)(.*)", x.expandtabs(4)) for x in (line, was or ""))
+    if not run or not top:
+        return line if run else was
+    return "" if run[2].startswith(top[2]) and not run[3].strip() and len(run[1]) < len(top[1]) + 4 else was
+
+
 def sections(text: str) -> list:
     """(heading, lines outside code blocks) for the opening and each `## ` section."""
     out, fenced = [["", []]], False
     for line in text.splitlines():
-        if FENCE.match(line):
-            fenced = not fenced
+        if opened(line, fenced) != fenced:
+            fenced = opened(line, fenced)
             continue
         if fenced:
             continue

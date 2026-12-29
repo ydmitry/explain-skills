@@ -59,6 +59,16 @@ def plain(md: str) -> str:
     return " ".join(md.split())
 
 
+def opened(line: str, was):
+    """The line that opened the code block a text is in after `line`, false outside one; `was` is the same before it. A block
+    closes only at a bare fence of its own sign, as long as its first or longer, less than four spaces further in: four
+    backticks can show three."""
+    run, top = (re.match(r"(\s*)(```+(?=[^`]*$)|~~~+)(.*)", x.expandtabs(4)) for x in (line, was or ""))
+    if not run or not top:
+        return line if run else was
+    return "" if run[2].startswith(top[2]) and not run[3].strip() and len(run[1]) < len(top[1]) + 4 else was
+
+
 def tokens(s: str):
     """(words, numbers) of a string. A word is two characters or more and starts with a letter; a plural and
     its singular count as one word. A number loses its thousands commas."""
@@ -81,8 +91,8 @@ def read_slides(text: str):
         lines = [""] * (end + 1) + lines[end + 1:] if end else lines
     title, slides, cur, fenced = None, [], None, False
     for i, line in enumerate(lines):
-        if re.match(r"\s*(```|~~~)", line):
-            fenced = not fenced
+        if opened(line, fenced) != fenced:
+            fenced = opened(line, fenced)
             continue
         if fenced:
             continue

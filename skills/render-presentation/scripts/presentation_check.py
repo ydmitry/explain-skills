@@ -55,12 +55,12 @@ def slide_words(path: Path) -> list:
     def shown(numbered):
         out, fenced = [], False
         for _, line in numbered:
-            if re.match(r"\s*(```|~~~)", line):
-                fenced = not fenced
+            if present.opened(line, fenced) != fenced:
+                fenced = present.opened(line, fenced)
             elif not fenced and render.MARK.match(line):
                 continue
             out.append(line)
-        return out + ["```"] * fenced
+        return out + re.findall(r"^\s*(?:`+|~+)", fenced or "")
 
     parts = ([lines[title_at]] if title_at is not None else []) + shown(cover)
     for s in slides:
