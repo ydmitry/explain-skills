@@ -123,6 +123,13 @@ class Render(Folder):
         self.assertRegex(html, r"max-width:\s*320px")
         self.assertRegex(html, r"min-width:\s*256px")
 
+    def test_a_style_on_the_root_is_kept_but_not_its_size_or_place(self):
+        for style in ("style='font:11px \"Fira Code\", monospace; WIDTH: 900px; --ink:#123; position:absolute;max-width:50px'",
+                      'style="font:11px &quot;Fira Code&quot;, monospace;--ink:#123;height:20px;display:inline"'):
+            (self.figs / "fig-1.svg").write_text(FIG.replace("<svg ", f"<svg {style} ", 1))
+            root = re.search(r'<svg [^>]*id="fig-1"[^>]*>', self.render()[2]).group(0)
+            self.assertEqual(re.findall(r'\sstyle="([^"]*)"', root), ["font:11px &quot;Fira Code&quot;, monospace;--ink:#123;max-width:320px;min-width:256px"], root)
+
     def test_a_placed_figure_loses_its_token_block_and_its_image_line(self):
         run(F, "place", self.text)
         self.assertIn("data-tokens", (self.figs / "fig-1.svg").read_text())
