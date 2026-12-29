@@ -110,6 +110,51 @@ class Present(Folder):
         self.assertNotIn("Key:", page)
         self.assertNotIn("Takeaway:", page)
 
+    def slide(self, slides, n):
+        """What present.py makes of slide n of these slides, once the check has found the page and the slides to agree."""
+        (self.dir / "slides.md").write_text(slides)
+        self.assertEqual(self.present()[0], 0)
+        code, out = self.check("--no-measure")
+        self.assertEqual(code, 0, out)
+        return re.search(rf'id="slide-{n}">(.*?)</section>', self.page(), re.S).group(1)
+
+    def test_a_takeaway_and_notes_run_over_their_second_line(self):
+        made = self.slide(SLIDES.replace("**never** registers.\n", "**never\nregisters** here.\n").replace("machine showed it.\n", "machine\nshowed it.\n"), 1)
+        self.assertIn('<p class="takeaway">A bad header <strong>never registers</strong> here.</p>', made)
+        self.assertIn('<aside class="notes">One run on one machine showed it.</aside>', made)
+        self.assertEqual((made.count("registers"), made.count("showed it")), (1, 1))
+
+    def test_a_list_right_under_the_notes_is_for_the_speaker_too(self):
+        made = self.slide(SLIDES.replace("Notes: One run on one machine showed it.\n", "Notes: Say first:\n1. one run\n2. one\n   machine\n\nA line of the slide.\n"), 1)
+        notes = re.search(r'<aside class="notes">(.*?)</aside>', made, re.S).group(1)
+        self.assertEqual(re.sub(r"\s*<[^>]+>\s*", "|", notes).strip("|"), "Say first:||one run||one machine")
+        self.assertNotIn("A line of the slide", notes)
+        made = self.slide(SLIDES.replace("Notes: One run on one machine showed it.\n", "Notes:\n1. one run\non one machine\n"), 1)
+        self.assertRegex(made, r'<aside class="notes"><ol>\s*<li>one run on one machine</li>\s*</ol></aside>')
+
+    def test_a_year_that_a_line_break_puts_first_opens_no_list(self):
+        made = self.slide(SLIDES.replace("A bad header **never** registers.", "It ran on 28 November\n2026. All passed.").replace("One run on one machine showed it.", "It ran in\n2026. One run."), 1)
+        self.assertIn('<p class="takeaway">It ran on 28 November 2026. All passed.</p>', made)
+        self.assertIn('<aside class="notes">It ran in 2026. One run.</aside>', made)
+
+    def test_a_list_a_table_and_a_figure_right_under_a_takeaway_stay_on_the_slide(self):
+        for block, shown in (("- one run\n", "<li>one run</li>"), ("| Run |\n|---|\n| one |\n", "<td>one</td>"), (f"Figure: {CLAIM}\n", 'id="fig-1"')):
+            slides = SLIDES.replace(f"Figure: {CLAIM}\n\n", "").replace("Takeaway: The order is the fix.\n", "Takeaway: The order is the fix.\n" + block)
+            made = self.slide(slides, 2)
+            self.assertIn('<p class="takeaway">The order is the fix.</p>', made)
+            self.assertIn(shown, made)
+
+    def test_a_line_that_starts_with_key_and_marks_nothing_is_a_line_of_the_slide(self):
+        made = self.slide(SLIDES.replace("It was one machine.", "Key: P is passed."), 3)
+        self.assertIn("Key: P is passed.", made)
+        self.assertNotIn("Key:", self.slide(SLIDES.replace("Key: yes", "Key: No"), 1))
+
+    def test_notes_under_the_decks_title_are_for_the_speaker(self):
+        made = self.slide(SLIDES.replace("One run, one machine.\n", "One run, one machine.\n\nNotes: Say who ran it,\nand when.\n"), 0)
+        self.assertIn('<aside class="notes">Say who ran it, and when.</aside>', made)
+        self.assertNotIn("Notes:", made)
+        self.assertIn("One run, one machine.", re.search(r'<div class="body">(.*?)</div>', made, re.S).group(1))
+
     def test_the_page_asks_the_network_for_nothing(self):
         self.present()
         self.assertIsNone(re.search(r'(?:src|href)="(?:https?:)?//', self.page()))

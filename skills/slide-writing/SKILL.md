@@ -73,9 +73,9 @@ Notes: One run on one machine showed it.
 | `# ` | the title of the presentation. Lines under it, above the first slide, stand on the title slide |
 | `## ` | starts a slide; the heading is its title |
 | `Figure: ` | marks the slide's figure with the sentence it shows, as `draw-figures` says. The title is its caption |
-| `Takeaway: ` | the slide's takeaway. Every slide has one |
+| `Takeaway: ` | the slide's takeaway. Every slide has one. It ends at a blank line, and so do the notes |
 | `Key: yes` | marks a key slide |
-| `Notes: ` | a line for the speaker. It is not on the slide |
+| `Notes: ` | words for the speaker. They are not on the slide |
 
 ## The key slides
 

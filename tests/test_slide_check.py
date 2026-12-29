@@ -89,6 +89,29 @@ class SlideCheck(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("word-not-in-text seven", out)
 
+    def test_a_takeaway_and_notes_are_read_to_their_last_line(self):
+        nine = " ".join(["The guard now runs first."] * 2) + "\n"
+        code, out = self.check(SLIDES.replace("Takeaway: A bad header never registers.\n", "Takeaway: " + nine * 3 + "Notes: " + nine * 5 + "1. " + nine))
+        self.assertEqual(code, 1)
+        self.assertIn("PROBLEM slide 2 long-takeaway 30 words", out)
+        self.assertNotIn("long-slide", out)                             # neither the takeaway nor the notes are in the body
+        self.assertIn("FIX: 1 problem.", out)                           # and the number of a list in the notes is no number of the slide
+
+    def test_a_year_that_a_line_break_puts_first_is_a_number_of_the_takeaway(self):
+        code, out = self.check(SLIDES.replace("Takeaway: A bad header never registers.", "Takeaway: A bad header never registers after\n2026. All pass."))
+        self.assertIn("PROBLEM slide 2 number-not-in-text 2026", out)
+
+    def test_a_list_and_a_table_right_under_a_takeaway_are_in_the_body(self):
+        for line in ("- " + "The guard now runs first. " * 9 + "\n", "| " + "The guard now runs first. " * 9 + "|\n|---|\n"):
+            code, out = self.check(SLIDES + line)
+            self.assertIn("PROBLEM slide 2 long-slide 50 words", out)
+            self.assertNotIn("long-takeaway", out)
+
+    def test_a_line_that_starts_with_key_and_marks_nothing_is_compared_with_the_text(self):
+        code, out = self.check(SLIDES.replace("A bad header never registers.\n\nTakeaway", "Key: P is passed\n\nTakeaway"))
+        self.assertEqual(code, 1)
+        self.assertIn("PROBLEM slide 2 word-not-in-text key", out)
+
     def test_a_slide_body_over_forty_words_is_a_problem(self):
         long = " ".join(["The guard now runs first."] * 9)
         code, out = self.check(SLIDES.replace("A bad header never registers.\n\nTakeaway", long + "\n\nTakeaway"))
