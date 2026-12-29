@@ -85,6 +85,43 @@ class Add(Case):
                 code, out = self.add(quote, says, source="src.txt")
                 self.assertEqual(code, 0, out)
 
+    def test_a_quote_from_a_text_without_spaces_is_exact(self):
+        (self.work / "src.txt").write_text("默认超时时间为600秒，最多重试五十次。\n既定のtimeoutは600秒です。\nระบบหมดเวลาหลังจาก600วินาที\n"
+                                           "재시도 횟수는 5회이고 제한 시간은 600초입니다.\n")
+        for quote, says in [("600秒", "The timeout is 600 seconds."), ("超时时间为600秒", "超时时间是600秒。"),
+                            ("重试五十次", "It retries fifty times."), ("timeoutは600", "The timeout is 600."),
+                            ("หมดเวลาหลังจาก600", "It times out after 600."), ("600초", "The limit is 600 seconds."),
+                            ("재시도 횟수", "The text names a retry count.")]:
+            with self.subTest(quote=quote):
+                code, out = self.add(quote, says, source="src.txt")
+                self.assertEqual(code, 0, out)
+
+    def test_a_number_or_a_word_is_not_cut_in_a_text_without_spaces_either(self):
+        (self.work / "src.txt").write_text("默认超时为1600秒，最多重试五十次。\n价格为600万元。\nretimeoutは1.5秒です。\n"
+                                           "이 설정은 불가능합니다. 가격은 600만 원입니다.\n")
+        for quote in ("600秒", "十次。", "价格为600", "timeoutは1.5", "5秒です", "retimeoutは1", "가능합니다", "가격은 600"):
+            with self.subTest(quote=quote):
+                code, out = self.add(quote, "It is so.", source="src.txt")
+                self.assertEqual(code, 1, out)
+                self.assertIn("copy it from the file", out)
+
+    def test_a_number_beside_letters_without_spaces_is_a_number(self):
+        (self.work / "src.txt").write_text("默认超时时间为600秒。\n")
+        code, out = self.add("默认超时时间为600秒", "默认超时时间为900秒。", source="src.txt")
+        self.assertEqual(code, 1, out)
+        self.assertIn("has 900", out)
+        code, out = self.add("默认超时时间为600秒", "The default timeout is 600 seconds.", source="src.txt")
+        self.assertEqual(code, 0, out)
+
+    def test_an_underscore_ends_a_word_only_at_the_edge_of_a_name(self):
+        (self.work / "src.md").write_text("Please _never retry_ a charge.\nmax_retry = 5\nNO_CACHE = 1\nrows = 1_000\n")
+        code, out = self.add("never retry", "A charge is never retried.", source="src.md")
+        self.assertEqual(code, 0, out)
+        for quote in ("retry = 5", "_retry = 5", "CACHE = 1", "rows = 1", "max"):
+            with self.subTest(quote=quote):
+                code, out = self.add(quote, "It is so.", source="src.md")
+                self.assertEqual(code, 1, out)
+
     def test_calc_records_a_number_that_follows(self):
         code, out = self.add("TIMEOUT_S = 600", "The timeout is 10 minutes.", "--calc", "600 s is 10 minutes")
         self.assertEqual(code, 0, out)
