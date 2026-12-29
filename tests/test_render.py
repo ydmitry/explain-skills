@@ -340,6 +340,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
+@unittest.skipUnless(HAS_BROWSER, "the playwright package is not installed")
 class RelativePaths(Folder):
     def test_the_page_check_measures_when_the_paths_are_relative(self):
         self.render()
@@ -348,6 +349,7 @@ class RelativePaths(Folder):
         self.assertEqual(code, 0, out)
 
 
+@unittest.skipUnless(HAS_BROWSER, "the playwright package is not installed")
 class PhoneWidth(Folder):
     def test_a_figure_cut_off_on_a_phone_is_a_note(self):
         (self.figs / "fig-1.svg").write_text(FIG.replace('viewBox="0 0 320 120"', 'viewBox="0 0 560 120"'))
