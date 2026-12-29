@@ -316,6 +316,26 @@ class Shown(Case):
         self.assertEqual(code, 0, out)
         self.assertIn("Checked: 0 quotes,", out)
 
+    def test_a_quote_that_holds_code_is_looked_up_with_its_code(self):
+        (self.work / "notes.md").write_text('Use the `--force` flag to overwrite the file.\nThen run `echo "all done"` once more.\n')
+        code, out = self.shown('They say "Use the `--force` flag to overwrite the file." and "run `echo "all done"` once more".\n')
+        self.assertEqual(code, 0, out)
+        self.assertIn("Checked: 2 quotes, 2 found in the sources.", out)
+        code, out = self.shown('They say "Use the `--fast` flag to overwrite the file."\n')
+        self.assertEqual(code, 1, out)
+        self.assertIn('NEAR line 1: "Use the --fast flag to overwrite the file."', out)
+
+    def test_code_marks_on_one_side_only_are_no_other_words(self):
+        (self.work / "notes.md").write_text("Use the --force flag to overwrite the file. The `lock` is held for 9 s.\n")
+        code, out = self.shown('"Use the `--force` flag to overwrite the file."\n\n> The lock is held for 9 s.\n')
+        self.assertEqual(code, 0, out)
+        self.assertIn("Checked: 2 quotes, 2 found in the sources.", out)
+
+    def test_a_command_with_marks_in_it_is_no_quote(self):
+        code, out = self.shown('Run `grep "a line of four words" log` and `say \u201cone two three four\u201d` first.\n')
+        self.assertEqual(code, 0, out)
+        self.assertIn("Checked: 0 quotes,", out)
+
     def test_a_heading_of_the_text_in_marks_is_no_quote(self):
         code, out = self.shown('# Note\n\nSee "What is still open here" below.\n\n## What is still open here\n\nNothing.\n')
         self.assertEqual(code, 0, out)

@@ -42,8 +42,8 @@ HEAD = re.compile(r"(contradicted|no source)\s*:\s*(.*)", re.I)
 
 
 def norm(s: str) -> str:
-    """Text as compared: typographic quotes made straight, every run of white space one space."""
-    s = s.replace("‘", "'").replace("’", "'").replace("“", '"').replace("”", '"')
+    """Text as compared: typographic quotes made straight, code marks left out, every run of white space one space."""
+    s = s.replace("`", "").replace("‘", "'").replace("’", "'").replace("“", '"').replace("”", '"')
     return re.sub(r"\s+", " ", s).strip()
 
 HOW = """Read the text and the sources in full. Then go through the text statement by statement: each sentence, each list item, each table row, and each heading that says something.
@@ -342,8 +342,8 @@ def only_numbers(a) -> int:
 
 def quoted(text: str) -> list:
     """(line number, the words) of every quote a text shows: double quotation marks on a line, or a block of
-    `>` lines, with four words or more. Code blocks and code spans are not read: a command is not a quote. Nor is a heading
-    of the text itself, named in marks."""
+    `>` lines, with four words or more. Code blocks are not read, and a mark inside a code span opens no quote: a command
+    is not one. Nor is a heading of the text itself, named in marks."""
     out, fenced, block, start = [], False, [], 0
     for i, line in enumerate(text.splitlines() + [""], 1):
         if line.lstrip().startswith("```"):
@@ -358,8 +358,8 @@ def quoted(text: str) -> list:
         if block:
             out.append((start, norm(" ".join(block)).strip('"')))
             block, start = [], 0
-        plain = norm(re.sub(r"`[^`]*`", " ", line))
-        out += [(i, m.group(1).strip()) for m in re.finditer(r'(?<!\w)"([^"]{8,600})"(?!\w)', plain)]
+        plain = norm(re.sub(r"`[^`]*`", lambda m: re.sub('["“”]', "\0", m.group(0)), line))
+        out += [(i, m.group(1).strip().replace("\0", '"')) for m in re.finditer(r'(?<!\w)"([^"]{8,600})"(?!\w)', plain)]
     heads = {norm(re.sub(r"^\s*#{1,6}\s+", "", ln)).strip(" .") for ln in text.splitlines() if re.match(r"\s*#{1,6}\s", ln)}
     return [(i, q) for i, q in out if len(q.split()) >= 4 and q.strip(" .") not in heads]
 
