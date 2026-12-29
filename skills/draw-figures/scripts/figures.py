@@ -833,6 +833,13 @@ def stamp(svg: str, width: float, height: float) -> str:
     return svg[:root.start()] + tag + "\n  " + token_block() + svg[root.end():]
 
 
+def write_back(path: Path, text: str):
+    """Write a file again with the line ends most of its lines have, "\\r\\n" in one from Windows: else each line counts as changed."""
+    was = path.read_bytes()
+    with path.open("w", newline="\r\n" if 2 * was.count(b"\r\n") > was.count(b"\n") else "\n") as f:
+        f.write(text)
+
+
 def place(a) -> int:
     marks, found, drawn = source_check(a)
     problems = show(found)
@@ -846,7 +853,7 @@ def place(a) -> int:
         done = finish(svg, m)
         done = stamp(done, *view_box(ET.fromstring(done)))
         if done != svg:
-            path.write_text(done)
+            write_back(path, done)
         target = Path(os.path.relpath(path, a.text.parent)).as_posix()
         if re.search(r"[\s()]", target):
             target = f"<{target}>"
@@ -856,7 +863,7 @@ def place(a) -> int:
             lines[m["image"]:m["at"]] = [image, ""]
         else:
             lines[m["at"]:m["at"]] = [image, ""]
-    a.text.write_text("\n".join(lines))
+    write_back(a.text, "\n".join(lines))
     for m in marks:
         print(f"{m['id']}: placed")
     print(f"{plural(len(marks), 'figure')} placed.")
