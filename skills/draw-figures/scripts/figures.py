@@ -65,9 +65,10 @@ def plain(md: str) -> str:
     return " ".join(md.split())
 
 
-def read_marks(text: str) -> list:
+def read_marks(text: str, folder: str = "") -> list:
     """The marks of a text in order. Each: n, id, line (from 1), at (index in the lines), claim, alone,
-    image (the index of its own image line two lines above it, or None)."""
+    image (the index of its own image line two lines above it, or None). The line is its own under an earlier number too,
+    when it names a figure in the text's folder; of several such lines, one above the other, image is the first."""
     lines, marks, fenced, front = text.split("\n"), [], False, False
     for i, line in enumerate(lines):
         if i == 0 and line.strip() == "---":
@@ -79,10 +80,14 @@ def read_marks(text: str) -> list:
         elif not fenced and MARK.match(line):
             n = len(marks) + 1
             alone = (i == 0 or not lines[i - 1].strip()) and (i + 1 >= len(lines) or not lines[i + 1].strip())
-            link = IMAGE.match(lines[i - 2]) if i >= 2 and not lines[i - 1].strip() else None
-            own = link is not None and Path(link.group(1)).name == f"fig-{n}.svg"
+            own = i
+            while own >= 2 and not lines[own - 1].strip() and (link := IMAGE.match(lines[own - 2])):
+                file = Path(link.group(1))
+                if file.name != f"fig-{n}.svg" and not (re.fullmatch(r"fig-\d+\.svg", file.name) and file.parent == Path(folder)):
+                    break
+                own -= 2
             marks.append({"n": n, "id": f"fig-{n}", "line": i + 1, "at": i, "claim": plain(MARK.match(line).group(1)),
-                          "alone": alone, "image": i - 2 if own else None})
+                          "alone": alone, "image": own if own < i else None})
     return marks
 
 
@@ -586,7 +591,7 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
 def source_check(a):
     """(marks, findings, figures that parsed as [(id, svg text, width)]) for a text."""
     text = a.text.read_text()
-    marks, found, drawn = read_marks(text), [], []
+    marks, found, drawn = read_marks(text, os.path.relpath(a.figures, a.text.parent)), [], []
     for m in marks:
         if not m["alone"]:
             found.append(("PROBLEM", "", "mark-not-alone", f"line {m['line']}: put a blank line above and below the Figure: line"))
@@ -844,7 +849,7 @@ def place(a) -> int:
         alt = m["claim"].replace("[", "\\[").replace("]", "\\]")
         image = f"![{alt}]({target})"
         if m["image"] is not None:
-            lines[m["image"]] = image
+            lines[m["image"]:m["at"]] = [image, ""]
         else:
             lines[m["at"]:m["at"]] = [image, ""]
     a.text.write_text("\n".join(lines))
