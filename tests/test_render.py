@@ -178,6 +178,21 @@ class Render(Folder):
         self.assertIn(str(self.page), out)
         self.assertEqual(self.last(out), "Page written: 2 sections, 1 figure.")
 
+    def test_a_page_it_did_not_write_is_left_alone(self):
+        self.page.write_text("<h1>Made by hand</h1>\n")
+        code, out, html = self.render()
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"ERROR {self.page} is there already", out)
+        self.assertEqual(self.last(out), "FIX: 1 problem. No page was written.")
+        self.assertEqual(html, "<h1>Made by hand</h1>\n")
+
+    def test_a_page_it_wrote_or_an_empty_file_is_written_over(self):
+        self.page.write_text("")
+        self.render()
+        code, out, html = self.render(TEXT.replace("One run", "Two runs"))
+        self.assertEqual(code, 0, out)
+        self.assertIn("Two runs, one machine.", html)
+
     def test_a_mermaid_block_is_refused(self):
         code, out, html = self.render("# T\n\n```mermaid\ngraph LR; a-->b\n```\n")
         self.assertEqual(code, 1)
