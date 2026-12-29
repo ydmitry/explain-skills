@@ -129,13 +129,23 @@ def in_text(quote, idx: str) -> bool:
     return len(w) >= MIN_WORDS and f" {' '.join(w)} " in idx
 
 
+def opened(line: str, was):
+    """The line that opened the code block a text is in after `line`, false outside one; `was` is the same before it. A block
+    closes only at a bare fence of its own sign, as long as its first or longer, less than four spaces further in: four
+    backticks can show three."""
+    run, top = (re.match(r"(\s*)(```+(?=[^`]*$)|~~~+)(.*)", x.expandtabs(4)) for x in (line, was or ""))
+    if not run or not top:
+        return line if run else was
+    return "" if run[2].startswith(top[2]) and not run[3].strip() and len(run[1]) < len(top[1]) + 4 else was
+
+
 def prose_lines(text: str) -> list:
     """(line number, line) for the lines of a Markdown text that state something: no code blocks, no table
     rules; list markers, heading marks and link targets removed."""
     out, fenced = [], False
     for i, line in enumerate(text.splitlines(), 1):
-        if line.lstrip().startswith("```"):
-            fenced = not fenced
+        if opened(line, fenced) != fenced:
+            fenced = opened(line, fenced)
             continue
         if fenced or not line.strip() or re.fullmatch(r"[\s|:-]+", line):
             continue
@@ -338,8 +348,8 @@ def quoted(text: str) -> list:
     of the text itself, named in marks."""
     out, fenced, block, start = [], False, [], 0
     for i, line in enumerate(text.splitlines() + [""], 1):
-        if line.lstrip().startswith("```"):
-            fenced = not fenced
+        if opened(line, fenced) != fenced:
+            fenced = opened(line, fenced)
             continue
         if fenced:
             continue
@@ -383,8 +393,8 @@ def shots(text: str) -> list:
     """(line number, path) of the pictures a text shows: local files that are not drawn figures, outside code."""
     out, fenced = [], False
     for i, line in enumerate(text.splitlines(), 1):
-        if line.lstrip().startswith("```"):
-            fenced = not fenced
+        if opened(line, fenced) != fenced:
+            fenced = opened(line, fenced)
             continue
         if fenced:
             continue

@@ -54,6 +54,16 @@ TIERS = {"error": "PROBLEM", "warn": "WARN", "advisory": "NOTE"}
 
 # ---- the text and its marks -------------------------------------------------------------------------------
 
+def opened(line: str, was):
+    """The line that opened the code block a text is in after `line`, false outside one; `was` is the same before it. A block
+    closes only at a bare fence of its own sign, as long as its first or longer, less than four spaces further in: four
+    backticks can show three."""
+    run, top = (re.match(r"(\s*)(```+(?=[^`]*$)|~~~+)(.*)", x.expandtabs(4)) for x in (line, was or ""))
+    if not run or not top:
+        return line if run else was
+    return "" if run[2].startswith(top[2]) and not run[3].strip() and len(run[1]) < len(top[1]) + 4 else was
+
+
 def plain(md: str) -> str:
     """A line of Markdown as the words a reader sees: no backticks, stars or link targets."""
     md = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", md)
@@ -72,8 +82,8 @@ def read_marks(text: str) -> list:
             front = True
         elif front:
             front = line.strip() != "---"
-        elif re.match(r"\s*(```|~~~)", line):
-            fenced = not fenced
+        elif opened(line, fenced) != fenced:
+            fenced = opened(line, fenced)
         elif not fenced and MARK.match(line):
             n = len(marks) + 1
             alone = (i == 0 or not lines[i - 1].strip()) and (i + 1 >= len(lines) or not lines[i + 1].strip())
