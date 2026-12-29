@@ -82,6 +82,15 @@ class PerSection(unittest.TestCase):
         self.assertEqual(self.row(out, "A")[1], "1")
         self.assertEqual(self.row(out, "B")[1], "0")
 
+    def test_a_path_with_a_range_or_a_list_of_lines_is_one_link(self):
+        for path in ("`src/retry.py:12-14`", "`src/retry.py:12–14`", "`src/retry.py:12, 40`", "`src/retry.py:12-14,40-44`", "`src/retry.py#L12-L14`",
+                     "[`src/retry.py:12-14`](src/retry.py#L12-L14)"):
+            code, out = self.check(f"# R\n\n## A\n\nTried 5 times ({path}). {WORDS}\n")
+            self.assertEqual(self.row(out, "A")[1], "1", path)
+            self.assertNotIn("WARN no-link", out)
+        code, out = self.check(f"# R\n\n## A\n\nTried 5 times (`retry.py:3 tries`, `retry.py:`). {WORDS}\n")
+        self.assertEqual(self.row(out, "A")[1], "0")
+
     def test_a_link_in_a_code_block_is_not_counted(self):
         code, out = self.check(f"# R\n\n## A\n\n{WORDS}\n\n```\n[x](y.md) \"four words in quotes\"\n```\n")
         self.assertEqual(self.row(out, "A")[1:3], ["0", "0"])
@@ -90,6 +99,10 @@ class PerSection(unittest.TestCase):
         code, out = self.check(f"# R\n\n## A\n\n> The guard runs before the parser.\n\n{WORDS}\n\n## B\n\nIt said \"runs before parser\". {WORDS}\n")
         self.assertEqual(self.row(out, "A")[2], "1")
         self.assertEqual(self.row(out, "B")[2], "0")
+
+    def test_words_in_curly_marks_are_a_quote_like_those_in_straight_ones(self):
+        code, out = self.check(f"# R\n\n## A\n\nIt says “the tenant’s notice is \"thirty days\" long” and “runs before parser”. {WORDS}\n")
+        self.assertEqual(self.row(out, "A")[2], "1")
 
     def test_a_screenshot_is_a_picture_and_a_placed_figure_is_not(self):
         body = (f"# R\n\n## A\n\n{WORDS}\n\n![The error dialog at 14:05](shots/error.png)\n\n"

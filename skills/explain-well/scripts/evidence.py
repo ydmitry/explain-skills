@@ -4,7 +4,7 @@
 A section holds one idea, so each one is counted on its own. The text is cut at its `## ` headings: a `### ` part
 belongs to its section, and what stands before the first `## ` is the opening. For each section:
 
-  Links     what a reader can follow to a source: a Markdown link, a web address, a path with a line (`a.py:12`)
+  Links     what a reader can follow to a source: a Markdown link, a web address, a path with its lines (`a.py:12`, `a.py:12-14`)
   Quotes    a source's own words: four words or more in double quotation marks, or a block of `>` lines
   Figures   `Figure:` lines
   Pictures  pictures shown that are not a placed figure, such as screenshots
@@ -32,8 +32,8 @@ IMAGE = re.compile(r"!\[[^\]]*\]\(\s*<?((?<=<)[^<>]+|[^)\s>]+)[^)]*\)")
 LINK = re.compile(r"(?<!!)\[([^\]]+)\]\(\s*<?[^)\s>]+[^)]*\)")
 URL = re.compile(r"<?https?://[^\s)>\]]+>?")
 SPAN = re.compile(r"`([^`]+)`")
-LINED = re.compile(r"[\w./-]+\.\w+(?::\d+|#L\d+)")
-QUOTE = re.compile(r'(?<!\w)"([^"]{8,600})"(?!\w)')
+LINED = re.compile(r"[\w./-]+\.\w+(?::\d+(?:\s*[-–,]\s*\d+)*|#L\d+(?:-L?\d+)?)")
+QUOTE = re.compile(r'(?<!\w)"([^"]{8,600})"(?!\w)|“([^“”]{8,600})”')
 WORD = re.compile(r"[^\W_]+")
 ITEM = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
 NUMBER = re.compile(r"\d")
@@ -64,7 +64,7 @@ def quotes(lines: list) -> int:
         if block:
             n += len(" ".join(block).split()) >= 4
             block = []
-        n += sum(len(m.group(1).split()) >= 4 for m in QUOTE.finditer(SPAN.sub(" ", line)))
+        n += sum(len((m.group(1) or m.group(2)).split()) >= 4 for m in QUOTE.finditer(SPAN.sub(" ", line)))
     return n
 
 
@@ -77,8 +77,8 @@ def count(lines: list) -> dict:
         pictures += sum(not re.search(r"fig-\d+\.svg$", m.group(1)) for m in IMAGE.finditer(line))
         rest = IMAGE.sub(" ", line)
         links += len(LINK.findall(rest))
-        rest = LINK.sub(r"\1", rest)
-        links += len(URL.findall(rest)) + sum(bool(LINED.fullmatch(s.strip())) for s in SPAN.findall(rest))
+        bare, rest = LINK.sub(" ", rest), LINK.sub(r"\1", rest)
+        links += len(URL.findall(bare)) + sum(bool(LINED.fullmatch(s.strip())) for s in SPAN.findall(bare))
         prose = URL.sub(" ", re.sub(r"^\s*#+\s", "", rest))
         words += len(WORD.findall(prose))
         numbers += bool(NUMBER.search(re.sub(r"^\s*\d+[.)]\s", "", SPAN.sub(" ", prose))))
