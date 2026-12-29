@@ -57,7 +57,7 @@ def read(lines: list, skipped: int):
         if re.match(r"\s*(```|~~~)", line):
             fenced = not fenced
         elif not fenced:
-            head = re.match(r"(#{1,2})\s+(.*?)\s*#*\s*$", line)
+            head = re.match(r"(#{1,2})\s+(.*?)(?:\s+#+)?\s*$", line)
             if head and len(head.group(1)) == 1 and title_at is None and cur is None:
                 title_at = i
                 continue
@@ -101,7 +101,7 @@ def present(path: Path, figures: Path = None):
         deck.error(1, "the file has no `## ` slide: each slide starts with a `## ` heading")
     out = []
     if title_at is not None:
-        head = re.match(r"#\s+(.*?)\s*#*\s*$", lines[title_at]).group(1)
+        head = re.match(r"#\s+(.*?)(?:\s+#+)?\s*$", lines[title_at]).group(1)
         body = deck.inline(head, skipped + title_at + 1)
         deck.title = html.unescape(re.sub(r"<[^>]+>", "", body))
         under = blocks(deck, cover)

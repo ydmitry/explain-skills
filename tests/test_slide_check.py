@@ -115,6 +115,10 @@ class SlideCheck(unittest.TestCase):
         self.assertIn("WARN slide 2 label-title", out)
         self.assertIn("OK: nothing to fix, 1 warning. Checked:", out)
 
+    def test_a_sharp_that_ends_a_title_is_part_of_it(self):
+        code, out = self.check(SLIDES.replace("## The guard now runs first", "## Learning C#"), text=False)
+        self.assertIn('WARN slide 2 label-title "Learning C#" names a topic', out)
+
     def test_more_than_five_key_slides_is_a_warning(self):
         one = "\n## The guard now runs first\n\nA bad header never registers.\n\nTakeaway: A bad header never registers.\nKey: yes\n"
         code, out = self.check(SLIDES + one * 5)
