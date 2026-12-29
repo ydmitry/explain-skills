@@ -27,6 +27,7 @@ Exit 0 when there is nothing to fix.
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
@@ -178,7 +179,11 @@ def snap_image(a, folder: Path) -> int:
     index[name] = {"origin": a.origin.strip(), "saved": now(), "sha256": fingerprint(target)}
     (target.parent / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n")
     print(f"{target} ({target.stat().st_size} bytes)")
-    print(f"show it in the text as ![what it shows]({folder.name}/snapshots/{name}), with a line that gives the origin")
+    # The script is not told where the text stands. By SKILL.md sources/<short-name>/ lies beside it; any other folder is taken to.
+    home = Path(os.path.abspath(folder))
+    beside = home.parent.parent if home.parent.name == "sources" else home.parent
+    print(f"show it in the text as ![what it shows]({(home / 'snapshots' / name).relative_to(beside).as_posix()}), with a line that gives "
+          f"the origin. The path holds for a text in {beside}; for a text in another folder, write it from there")
     return 0
 
 
