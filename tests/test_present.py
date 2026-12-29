@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from util import run
+from util import LIVE, run
 
 P = "render-presentation/scripts/present.py"
 C = "render-presentation/scripts/presentation_check.py"
@@ -127,6 +127,19 @@ class Present(Folder):
         self.assertEqual(code, 1)
         self.assertIn("ERROR line 13", out)
         self.assertIn("Takeaway", out)
+
+    def test_a_figure_or_a_link_that_would_run_or_fetch_writes_no_page(self):
+        for root, inside, name in LIVE:
+            (self.dir / "figures" / "slides" / "fig-1.svg").write_text(FIG.replace(' role="img"', ' role="img"' + root).replace("</svg>", inside + "</svg>"))
+            code, out = self.present()
+            self.assertEqual(code, 1, (root, inside, out))
+            self.assertIn("ERROR line 7: fig-1.svg ", out)
+            self.assertIn(name, out)
+        (self.dir / "figures" / "slides" / "fig-1.svg").write_text(FIG)
+        (self.dir / "slides.md").write_text(SLIDES.replace("The order is the fix.", "The order is [the fix](javascript:alert`1`)."))
+        code, out = self.present()
+        self.assertIn("ERROR line 22: a link", out)
+        self.assertFalse((self.dir / "slides.html").exists())
 
     def test_a_file_with_no_slide_writes_no_page(self):
         (self.dir / "slides.md").write_text("# Only a title\n\nSome words.\n")

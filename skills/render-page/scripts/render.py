@@ -7,7 +7,7 @@ taken from fig-N.svg in figures/<name of the text>/ beside the text (or DIR), wi
 
 What it renders: headings, paragraphs, bold, italic, strike, code, links, lists that nest, tables, fenced
 code (codeblock.py: a path above it, hints below it, diff, console, a pair), quotes, rules, local pictures. What it cannot render it refuses, with the line: raw HTML, a `mermaid`
-block, a picture from the web, a footnote, a mark with no figure file, a hint that fits no line of its code when others do. Then it writes no page.
+block, a picture from the web, a footnote, a link or a figure that could run a script, a mark with no figure file, a hint that fits no line of its code when others do. Then it writes no page.
 
 Prints the page's path and a line such as `Page written: 4 sections, 2 figures.`, or `ERROR line N: ...` lines and
 a last line that starts with `FIX` (exit 1).
@@ -18,6 +18,7 @@ import html
 import re
 import sys
 from pathlib import Path
+from xml.parsers import expat
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -72,6 +73,8 @@ class Page:
                 self.error(line, "a picture inside a line of text: give it a paragraph of its own")
             elif m.group("link"):
                 url = m.group("lurl")
+                if RUNS.match(address(url)):
+                    self.error(line, f"a link that is a script or data and no address ({address(url)[:40]}): link to a page or a file, or put it in backticks to show it")
                 out.append(f'<a href="{html.escape(url)}">{self.inline(m.group("ltext"), line)}</a>')
             elif m.group("auto"):
                 url = m.group("aurl")
@@ -148,7 +151,7 @@ class Page:
                 continue
             mark = MARK.match(line)
             if mark:
-                out.append(self.figure(mark.group(1), no))
+                out.append(self.still(self.figure(mark.group(1), no), no))
                 i += 1
                 continue
             image = IMAGE.match(line.strip())
@@ -371,6 +374,14 @@ class Page:
         svg = svg[:root.start()] + tag + svg[root.end():]
         return f'<figure>\n<figcaption>{self.inline(raw, line)}</figcaption>\n<div class="fig">{svg}</div>\n</figure>'
 
+    def still(self, made: str, line: int) -> str:
+        """A figure just as it goes into the page, or nothing when it could run or fetch there: `figures.py check` may never have seen it."""
+        svg = re.search(r'<div class="fig">(.*)</div>', made, re.S)
+        found = unsafe(svg.group(1)) if svg else []
+        for what in found:
+            self.error(line, f"fig-{self.nfig}.svg holds {what}: a page shows no figure that could run something or fetch a file. Take it out")
+        return "" if found else made
+
     def picture(self, alt: str, src: str, line: int) -> str:
         if re.match(r"[a-zA-Z][\w+.-]*:", src):
             self.error(line, f"a picture from the web ({src[:50]}): the page asks the network for nothing; save it beside the text")
@@ -402,6 +413,55 @@ def plain(md: str) -> str:
     md = re.sub(r"`+([^`]*)`+", r"\1", md)
     md = re.sub(r"(\*\*|__)(.+?)\1", r"\2", md)
     return " ".join(md.split())
+
+
+DRAWS = set("""svg g defs symbol use marker clippath mask pattern title desc metadata style text tspan textpath rect circle ellipse line polyline
+polygon path a switch view image stop lineargradient radialgradient filter animate animatemotion animatetransform mpath set""".split())
+RUNS = re.compile(r"(?:javascript|vbscript|data):")
+
+
+def address(link: str) -> str:
+    """A link as a browser has it when it looks at how the link starts."""
+    return re.sub(r"[\x00-\x20]+", "", html.unescape(link)).lower()
+
+
+def unsafe(svg: str) -> list:
+    """What in a drawing would run, or ask the web for a file, once it stands in a page: an element that draws nothing, an `on...`
+    attribute, a link that is a script, an address in a style. The drawing has to be strict XML and is judged as a page reads
+    it: names in any case, `&` as HTML has it, and nothing in it that a page ends sooner than XML does."""
+    out, css, inside, reader = [], [], [], expat.ParserCreate()
+
+    def start(tag, attrs):
+        if {"title", "desc"} & set(inside):         # there a page reads HTML, in which a style may end inside a comment
+            out.append(f"<{tag}> inside a <{inside[-1]}>")
+        inside.append(tag.lower())
+        if inside[-1] not in DRAWS and not re.fullmatch(r"fe[a-z]+|font-face.*|.+:.+", inside[-1]):     # a:b is a drawing program's own note
+            out.append(f"<{tag}>")
+        for key, value in attrs.items():
+            name, to = key.lower().split(":")[-1], address(value)
+            outside = inside[-1] != "a" and re.match(r"[a-z][\w+.-]*:|//", to)
+            carried = inside[-1] in ("image", "feimage") and to.startswith("data:image/")
+            if re.match("on[a-z]", key.lower()) or (name == "attributename" and to.endswith("href")) \
+                    or (name == "href" and (RUNS.match(to) or outside) and not carried):
+                out.append(f'{key.split(":")[-1]}="{value[:60]}"')
+            elif not key.lower().startswith(("aria-", "data-")):
+                css.append(value + ";")
+
+    def doctype(name, system, public, own):
+        if own or ">" in f"{system}{public}":
+            out.append("a <!DOCTYPE> that a page ends too soon")
+
+    reader.StartElementHandler, reader.StartDoctypeDeclHandler = start, doctype
+    reader.EndElementHandler = lambda tag: inside.pop()
+    reader.CharacterDataHandler = lambda text: css.append(text) if inside[-1] == "style" else None
+    reader.CommentHandler = lambda text: out.append("a comment that a page ends too soon") if text.startswith((">", "->")) else None
+    reader.ProcessingInstructionHandler = lambda name, text: out.append(f"<?{name} ...> that a page ends too soon") if ">" in text else None
+    try:
+        reader.Parse(svg.replace("&", "&amp;"), True)
+    except expat.ExpatError as exc:
+        out.append(f"broken XML ({exc})")
+    styles = re.sub(r"\\([0-9a-fA-F]{1,6})\s?|\\(.)", lambda m: chr(min(int(m[1], 16), 0x10FFFF)) if m[1] else m[2], html.unescape("".join(css)))
+    return out + re.findall(r"(?i)@import|url\(\s*[\"']?(?:(?!data:)[a-z][\w+.-]*:|//)", styles)
 
 
 def link_row(md: str) -> bool:

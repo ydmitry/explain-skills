@@ -19,6 +19,7 @@ drawn as fig-N.svg in the figures folder: figures/<name of the text>/ beside the
            token block, for a figure that reads colour tokens) and write an image line above each mark. Changes nothing while the source check lists a problem.
 """
 import argparse
+import html
 import json
 import math
 import os
@@ -28,6 +29,7 @@ import tempfile
 import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from xml.parsers import expat
 
 HERE = Path(__file__).resolve().parent
 SVG_NS = "http://www.w3.org/2000/svg"
@@ -261,6 +263,55 @@ def view_box(root):
     return (nums[2], nums[3]) if len(nums) == 4 and None not in nums and nums[2] > 0 and nums[3] > 0 else None
 
 
+DRAWS = set("""svg g defs symbol use marker clippath mask pattern title desc metadata style text tspan textpath rect circle ellipse line polyline
+polygon path a switch view image stop lineargradient radialgradient filter animate animatemotion animatetransform mpath set""".split())
+RUNS = re.compile(r"(?:javascript|vbscript|data):")
+
+
+def address(link: str) -> str:
+    """A link as a browser has it when it looks at how the link starts."""
+    return re.sub(r"[\x00-\x20]+", "", html.unescape(link)).lower()
+
+
+def unsafe(svg: str) -> list:
+    """What in a drawing would run, or ask the web for a file, once it stands in a page: an element that draws nothing, an `on...`
+    attribute, a link that is a script, an address in a style. The drawing has to be strict XML and is judged as a page reads
+    it: names in any case, `&` as HTML has it, and nothing in it that a page ends sooner than XML does."""
+    out, css, inside, reader = [], [], [], expat.ParserCreate()
+
+    def start(tag, attrs):
+        if {"title", "desc"} & set(inside):         # there a page reads HTML, in which a style may end inside a comment
+            out.append(f"<{tag}> inside a <{inside[-1]}>")
+        inside.append(tag.lower())
+        if inside[-1] not in DRAWS and not re.fullmatch(r"fe[a-z]+|font-face.*|.+:.+", inside[-1]):     # a:b is a drawing program's own note
+            out.append(f"<{tag}>")
+        for key, value in attrs.items():
+            name, to = key.lower().split(":")[-1], address(value)
+            outside = inside[-1] != "a" and re.match(r"[a-z][\w+.-]*:|//", to)
+            carried = inside[-1] in ("image", "feimage") and to.startswith("data:image/")
+            if re.match("on[a-z]", key.lower()) or (name == "attributename" and to.endswith("href")) \
+                    or (name == "href" and (RUNS.match(to) or outside) and not carried):
+                out.append(f'{key.split(":")[-1]}="{value[:60]}"')
+            elif not key.lower().startswith(("aria-", "data-")):
+                css.append(value + ";")
+
+    def doctype(name, system, public, own):
+        if own or ">" in f"{system}{public}":
+            out.append("a <!DOCTYPE> that a page ends too soon")
+
+    reader.StartElementHandler, reader.StartDoctypeDeclHandler = start, doctype
+    reader.EndElementHandler = lambda tag: inside.pop()
+    reader.CharacterDataHandler = lambda text: css.append(text) if inside[-1] == "style" else None
+    reader.CommentHandler = lambda text: out.append("a comment that a page ends too soon") if text.startswith((">", "->")) else None
+    reader.ProcessingInstructionHandler = lambda name, text: out.append(f"<?{name} ...> that a page ends too soon") if ">" in text else None
+    try:
+        reader.Parse(svg.replace("&", "&amp;"), True)
+    except expat.ExpatError as exc:
+        out.append(f"broken XML ({exc})")
+    styles = re.sub(r"\\([0-9a-fA-F]{1,6})\s?|\\(.)", lambda m: chr(min(int(m[1], 16), 0x10FFFF)) if m[1] else m[2], html.unescape("".join(css)))
+    return out + re.findall(r"(?i)@import|url\(\s*[\"']?(?:(?!data:)[a-z][\w+.-]*:|//)", styles)
+
+
 VALUE_SHAPES = ("n-of-m fill", "filled track", "threshold meter", "pie")   # shapes whose geometry is a number
 
 
@@ -462,6 +513,9 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
                 problem("nan-coord", f'<{tag} {name}="{value[:40]}">')
             if name in ("width", "height", "r", "rx", "ry") and (number(value) or 0) < 0:
                 problem("negative-size", f'<{tag} {name}="{value}">')
+    for what in unsafe(bare(raw)):
+        if not any(what == detail for *_, detail in out):
+            problem("unsafe", f"{what}: a page shows no figure that could run something or fetch a file. Take it out")
     for css in css_rules:
         for at in sorted(set(re.findall(r"@[\w-]+", css))):
             problem("at-rule", f"{at}: a figure holds no at-rule; the tokens already turn with the screen")
@@ -554,6 +608,7 @@ def source_check(a):
         if path.exists() and not any(k in ("not-xml",) for _, _, k, _ in mine):
             box = view_box(ET.fromstring(path.read_text()))
             drawn.append((m["id"], finish(path.read_text(), m), box[0] if box else MAX_WIDTH))
+    drawn = [d for d in drawn if not any(where == d[0] and kind == "unsafe" for _, where, kind, _ in found)]      # no browser opens it
     if a.figures.is_dir():
         for extra in sorted(a.figures.glob("fig-*.svg")):
             n = re.fullmatch(r"fig-(\d+)", extra.stem)
@@ -691,7 +746,10 @@ def look(a) -> int:
     if not box:
         print('- no-viewbox: the root needs viewBox="0 0 W H"')
         return 1
-    faults = []
+    faults = unsafe(bare(svg))
+    if faults:                              # before a browser opens it
+        print("\n".join(f"- unsafe: {what}. A page shows no figure that could run something or fetch a file. Take it out" for what in faults))
+        return 1
     names = sorted(set(re.findall(r"var\(\s*(--[\w-]+)", svg)) - set(re.findall(r"(--[\w-]+)\s*:", svg)))
     if names:
         faults.append(f"undefined-colour: {', '.join(names)} is defined nowhere, so it shows black. Write the colour itself")
@@ -725,7 +783,7 @@ def look(a) -> int:
 def preview(a) -> int:
     marks, found, drawn = source_check(a)
     if not drawn:
-        print("nothing to show: no figure file that parses")
+        print("nothing to show: no figure file that parses and is safe to open")
         return 1
     out = Path(a.out) if a.out else Path(tempfile.mkdtemp(prefix="figures-preview-"))
     out.mkdir(parents=True, exist_ok=True)

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from util import SKILLS, run
+from util import LIVE, SKILLS, STILL, run
 
 F = "draw-figures/scripts/figures.py"
 CLAIM = "Before the fix 3 of 8 checks passed, after it all 8 pass."
@@ -242,6 +242,21 @@ class Check(Folder):
         self.assertIn("script", out)
         self.assertIn("linearGradient", out)
         self.assertIn("PROBLEM fig-1: external-ref", out)
+
+    def test_what_would_run_or_fetch_in_a_page_is_a_problem(self):
+        for root, inside, _ in LIVE:
+            self.draw(GOOD.replace(' role="img"', ' role="img"' + root).replace("</svg>", inside + "</svg>"))
+            code, out = self.check()
+            self.assertEqual(code, 1, (root, inside, out))
+        self.draw(GOOD.replace(' role="img"', ' role="img" onload="alert(1)"'))
+        self.assertIn('PROBLEM fig-1: unsafe onload="alert(1)"', self.check()[1])
+        code, out = run(F, "preview", self.text, "--out", self.root / "shots")
+        self.assertIn("nothing to show", out)
+
+    def test_what_stands_still_in_a_page_is_not_called_unsafe(self):
+        for inside in STILL:
+            self.draw(GOOD.replace("</svg>", inside + "</svg>"))
+            self.assertNotIn("unsafe", self.check()[1], inside)
 
     def test_a_reference_to_an_id_that_is_not_there_is_a_problem(self):
         self.draw(GOOD.replace('rx="4" style="fill:var(--ok)"', 'rx="4" style="fill:var(--ok)" marker-end="url(#fig-1-arrow)"'))
