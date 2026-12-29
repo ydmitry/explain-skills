@@ -552,7 +552,7 @@ def source_check(a):
         mine = source_findings(m, path, text_tokens, block)
         found += mine
         if path.exists() and not any(k in ("not-xml",) for _, _, k, _ in mine):
-            box = view_box(ET.fromstring(path.read_text()))
+            box = view_box(ET.fromstring(finish(path.read_text(), m)))      # as it was checked: without its maker's own title
             drawn.append((m["id"], finish(path.read_text(), m), box[0] if box else MAX_WIDTH))
     if a.figures.is_dir():
         for extra in sorted(a.figures.glob("fig-*.svg")):
@@ -776,7 +776,8 @@ def place(a) -> int:
     for m in reversed(marks):
         path = a.figures / f"{m['id']}.svg"
         svg = path.read_text()
-        done = stamp(finish(svg, m), *view_box(ET.fromstring(svg)))
+        done = finish(svg, m)
+        done = stamp(done, *view_box(ET.fromstring(done)))
         if done != svg:
             path.write_text(done)
         target = Path(os.path.relpath(path, a.text.parent)).as_posix()
