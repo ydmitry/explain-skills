@@ -34,8 +34,11 @@ MAX_BODY, MAX_TITLE, MAX_TAKEAWAY, MAX_ITEMS, MAX_KEYS = 40, 14, 20, 5, 5
 COMMON, COMMON_FROM = 0.6, 5        # a word that over 6 slides in 10 hold is the subject of the whole file: it ties nothing
 TOKEN = re.compile(r"\d+(?:[.,]\d+)*|[^\W\d_][^\W_]*")
 WORD = re.compile(r"[^\W_]+")
-FIELD = re.compile(r"(Takeaway|Figure|Notes|Key):\s*(.*?)\s*$")
+FIELD = re.compile(r"(Takeaway|Figure|Notes|Key(?=:\s*(?i:yes|no|true|false)\s*$)):\s*(.*?)\s*$")     # "Key: P is passed" is no mark
 ITEM = re.compile(r"\s*(?:[-*+]|\d+[.)])\s+")
+RULE = re.compile(r"\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")                  # the rule under a table's head
+# a line that is no more of the paragraph above it: a quote, a heading, a rule, a picture, a code block
+BLOCK = re.compile(r">|#{1,6}\s|\s{0,3}([-*_])(\s*\1){2,}\s*$|\s*!\[.*\]\(\s*(?:<[^<>]*>)?[^)]*\)\s*$|\s*(```[^`]*|~~~.*)$")
 # words that carry no fact of their own. A negation, a quantity and a comparison are not among them.
 SMALL_WORDS = ("""a an the and or but so of to in on at by for from with as into over under about than then
 is are was were be been being am do does did has have had it its this that these those they them their he she
@@ -72,6 +75,24 @@ def tokens(s: str):
     return words, numbers
 
 
+def whole(field, lines: list, i: int) -> str:
+    """The text of the field that line i opens, with the lines right under it that are more of it, as present.py takes them;
+    those are blanked, so that nobody reads them again."""
+    said = field.group(2)
+    for j in range(i + 1, len(lines)):
+        line, item = lines[j], ITEM.match(lines[j])
+        if item and (item.group().strip()[:-1] in ("", "1") or "\n" in said or not said):     # a year that a line break puts first opens no list
+            if field.group(1) != "Notes":
+                break
+            said += "\n" + line[item.end():]
+        elif not line.strip() or FIELD.match(line) or BLOCK.match(line) or "|" in line and j + 1 < len(lines) and RULE.match(lines[j + 1]):
+            break
+        else:
+            said += " " + line
+        lines[j] = ""
+    return said
+
+
 def read_slides(text: str):
     """(the title or None, the slides). A slide: n, line, title, body (its lines), items, takeaways, figures,
     notes, key, said (every line a reader or the speaker meets, code left out)."""
@@ -102,8 +123,9 @@ def read_slides(text: str):
             cur["key"] = field.group(2).lower() in ("yes", "true")
             continue
         if field:
-            cur[{"Takeaway": "takeaways", "Figure": "figures", "Notes": "notes"}[field.group(1)]].append(plain(field.group(2)))
-            cur["said"].append(plain(field.group(2)))
+            said = plain(field.group(2) if field.group(1) == "Figure" else whole(field, lines, i))
+            cur[{"Takeaway": "takeaways", "Figure": "figures", "Notes": "notes"}[field.group(1)]].append(said)
+            cur["said"].append(said)
             continue
         if re.match(r"\s*!\[.*\]\([^)]*\)\s*$", line) or re.match(r"\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$", line):
             continue                                                    # a picture line, the rule under a table's head
