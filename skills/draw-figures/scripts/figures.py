@@ -595,7 +595,9 @@ def source_check(a):
     blocks = None
     if marks and (a.figures / "brief.md").exists():
         blocks = read_brief(a.figures / "brief.md")
-    text_tokens = tokens(text)
+    # not the image lines of `place`: they hold each mark as it was then, so a number corrected since would still pass in the drawing
+    text_tokens = tokens("\n".join(line for line in text.split("\n")
+                                   if not ((link := IMAGE.match(line)) and re.fullmatch(r"fig-\d+\.svg", Path(link.group(1)).name))))
     for m in marks:
         path = a.figures / f"{m['id']}.svg"
         block = None
