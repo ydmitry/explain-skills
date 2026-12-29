@@ -154,12 +154,13 @@ class Page:
                 out.append(self.still(self.figure(mark.group(1), no), no))
                 i += 1
                 continue
-            image = IMAGE.match(line.strip())
-            if image:
+            images = [IMAGE.match(s) for s in re.split(r"(?<=\))\s*(?=!\[)", line.strip())]       # one, or some side by side
+            if all(m and "![" not in m.group(1) for m in images):       # with words between them they are part of a sentence
                 nxt = next((l for l in lines[i + 1:] if l.strip()), "")
-                own = MARK.match(nxt) and Path(image.group(2)).name == f"fig-{self.nfig + 1}.svg"
-                if not own:
-                    out.append(self.picture(image.group(1), image.group(2), no))
+                own = lambda m: MARK.match(nxt) and Path(m.group(2)).name == f"fig-{self.nfig + 1}.svg"
+                shown = [self.picture(m.group(1), m.group(2), no) for m in images if not own(m)]
+                if shown:
+                    out.append(" ".join(shown).replace("</p> <p>", " "))
                 i += 1
                 continue
             if re.match(r"\s*<(?!https?://|mailto:)[a-zA-Z/!]", line):
