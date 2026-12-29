@@ -84,6 +84,20 @@ class SlideCheck(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("word-not-in-text not", out)
 
+    def test_a_line_on_the_title_slide_that_the_text_does_not_hold_is_a_warning(self):
+        under = "# The guard and the checks\n\nSigned off by the board in 2031.\n"
+        code, out = self.check(SLIDES.replace("# The guard and the checks\n", under, 1))
+        self.assertEqual(code, 0, out)                                  # a speaker, a date or an audience is seldom in the text
+        self.assertIn("WARN title-slide board, off, signed, 2031:", out)
+        self.assertIn("OK: nothing to fix, 1 warning.", out)
+        self.assertNotIn("title-slide", self.check(SLIDES.replace("# The guard and the checks\n", under, 1), text=False)[1])
+
+    def test_a_title_slide_in_the_words_of_the_text_is_clean(self):
+        under = "# The guard and the checks\n\n- One run on **one** machine\n- 3 of 8 checks\n\nNotes: The guard now runs first.\n"
+        code, out = self.check(SLIDES.replace("# The guard and the checks\n", under, 1))
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.strip(), "OK: nothing to fix. Checked: 2 slides (1 key), against the text.")
+
     def test_the_speaker_notes_are_checked_against_the_text_too(self):
         code, out = self.check(SLIDES.replace("One run on one machine", "Seven runs on one machine"))
         self.assertEqual(code, 1)

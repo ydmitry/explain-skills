@@ -95,10 +95,11 @@ The user may change the pick before any picture is made. Say in your report whic
 
 It lists a slide with no takeaway, with two figures or with too many words, and **a word or a number on a slide that the text does not hold.** Small words that carry no fact, such as "the", "is" and "they", are not looked up; "not", "no" and "all" are. For a word it lists, say it in the text's words. If the slide needs it, the text is missing it: add it there first, where it is checked with the rest.
 
-A line that starts `WARN` is one of five things. Fix it, or say why it stays.
+A line that starts `WARN` is one of six things. Fix it, or say why it stays.
 
 | `WARN` | What it found |
 |---|---|
+| `title-slide` | a word or number under the deck's title that the text does not hold. A speaker, a date or an audience may stay |
 | `label-title` | a title that names a topic |
 | `long-list` | a list of more than five items |
 | `many-key-slides` | more than five key slides |
