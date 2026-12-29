@@ -48,7 +48,7 @@ INLINE = re.compile(
     r"|(?P<strike>~~(?=\S)(?P<stext>.+?)(?<=\S)~~)"
     r"|(?P<ital>(?<![\w*])(?P<id>[*_])(?=\S)(?P<itext>.+?)(?<=\S)(?P=id)(?![\w*]))"
     r"|(?P<esc>\\(?P<echar>[\\`*_{}\[\]()#+\-.!|<>~]))"
-    r"|(?P<br> {2,}\n|\\\n)")
+    r"|(?P<br> {2,}\n|\\\n)", re.S)
 
 
 class Page:
@@ -182,7 +182,8 @@ class Page:
                 card, i = self.card((label, line.strip(), no), lines, at, self.fence_end(lines, at), base)
                 out.append(card)
                 continue
-            para = " ".join(l.strip() for l in lines[i:j])
+            # two spaces or a backslash at a line end break the line there; any other line end is a space
+            para = "".join(l.strip() + ("  \n" if l.endswith("  ") else "\n" if l.endswith("\\") else " ") for l in lines[i:j]).rstrip()
             body = self.prose(para, no)
             if link_row(para):
                 body = SEP.sub(r'\1<span class="sep">\2</span>\3', body)
