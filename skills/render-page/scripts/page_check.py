@@ -84,6 +84,8 @@ class Seen(HTMLParser):
             # the text holds a block and then its hints; the page shows each hint under its line
             self.words += words(self.code) + [w for _, note in sorted(self.notes, key=lambda n: n[0]) for w in note]
             self.code = None
+        if all(t != tag for t, _ in self.stack):    # `</rect>` closes nothing that was kept: a browser passes over it too
+            return
         while self.stack:
             t, hide = self.stack.pop()
             self.hidden -= hide
