@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from util import SKILLS, run
+from util import LIVE, SKILLS, STILL, run
 
 R = "render-page/scripts/render.py"
 C = "render-page/scripts/page_check.py"
@@ -197,6 +197,40 @@ class Render(Folder):
         self.assertIn('<a href="#why-f-and-c">Why F# and C#</a>', html)
         self.assertIn('<h2 id="limits">Limits</h2>', html)
 
+    def test_a_figure_that_would_run_or_fetch_is_refused(self):
+        """`check` may never have run, so the renderer looks for itself."""
+        for root, inside, name in LIVE:
+            (self.figs / "fig-1.svg").write_text(FIG.replace(' role="img"', ' role="img"' + root).replace("</svg>", inside + "</svg>"))
+            code, out, html = self.render()
+            self.assertEqual((code, html), (1, ""), (root, inside, out))
+            self.assertRegex(out, r"ERROR line 9: fig-1\.svg ")
+            self.assertIn(name, out)
+        (self.figs / "fig-1.svg").write_text('<!DOCTYPE svg SYSTEM "><script>alert(1)</script>">\n' + FIG)
+        self.assertIn("fig-1.svg holds a <!DOCTYPE>", self.render()[1])
+        for inside in ('<title><style><!--</style><img src="x" onerror="alert(1)"/>--></style></title>', '<desc><image src="https://a.example/x.png"/></desc>'):
+            (self.figs / "fig-1.svg").write_text(FIG.replace("</svg>", inside + "</svg>"))
+            self.assertIn("> inside a <", self.render()[1])
+        (self.figs / "fig-1.svg").write_text(FIG.replace(' role="img"', """ role="img" a=" style='" b=' c=" onload=alert(1) '"""))
+        self.assertEqual(self.render()[2], "")
+
+    def test_a_figure_that_stands_still_is_shown(self):
+        for inside in STILL:
+            (self.figs / "fig-1.svg").write_text(FIG.replace("</svg>", inside + "</svg>"))
+            code, out, html = self.render()
+            self.assertEqual(code, 0, (inside, out))
+            self.assertIn(inside, html)
+
+    def test_a_link_that_runs_a_script_is_refused(self):
+        for url in ("javascript:alert`1`", "JaVaScript:alert`1`", "\x01javascript:alert`1`", "&#106;avascript:x", "java&Tab;script&colon;x", "vbscript:x", "data:text/html,x"):
+            code, out, html = self.render(f"# T\n\nSee [the note]({url}) here.\n")
+            self.assertEqual((code, html), (1, ""), url)
+            self.assertIn("ERROR line 3: a link", out)
+        for url in ("retry.py:12", "vscode://file/a.py", "tel:112", "#javascript:", "notes.md", "https://a.example/?q=javascript:x", "mailto:a@a.example"):
+            code, out, html = self.render(f"# T\n\nSee [the note]({url}) here.\n")
+            self.assertEqual(code, 0, (url, out))
+            self.assertIn(f'<a href="{url}">', html)
+            self.page.unlink()
+
     def test_a_link_with_parentheses_in_its_address_is_whole(self):
         code, out, html = self.render("# T\n\nSee [the article](https://en.wikipedia.org/wiki/Retry_(computing)) for more.\n")
         self.assertEqual(code, 0, out)
@@ -264,6 +298,11 @@ class SystemPython(unittest.TestCase):
 
 
 class Contract(unittest.TestCase):
+    def test_the_two_scripts_call_the_same_drawings_unsafe(self):
+        """Each skill works without the other, so each holds the list and its reader."""
+        cut = lambda script: re.search(r"^DRAWS = .*?^    return out \+ .*?$", (SKILLS / script).read_text(), re.S | re.M).group(0)
+        self.assertEqual(cut(F), cut(R))
+
     def test_the_two_skills_hold_the_same_tokens(self):
         self.assertEqual((SKILLS / "draw-figures/assets/tokens.css").read_text(),
                          (SKILLS / "render-page/assets/tokens.css").read_text())
