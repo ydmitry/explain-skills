@@ -121,6 +121,17 @@ class Present(Folder):
         self.assertIn("ERROR line 7", out)
         self.assertFalse((self.dir / "slides.html").exists())
 
+    def test_a_warning_about_a_code_block_is_printed_with_its_line_and_the_page_is_written(self):
+        (self.dir / "slides.md").write_text(SLIDES.replace("It was one machine.", "```diff\n-guard(late)\n+guard(first)\n```\n\nIt was one machine."))
+        code, out = self.present()
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN line 26: a diff with no path at its head.", out)
+        self.assertIn("Page written: 3 slides", out)
+        code, out = self.check("--no-measure")
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN code line 26: a diff with no path at its head.", out)
+        self.assertIn("OK: nothing to fix, 1 warning.", out)
+
     def test_a_slide_with_no_takeaway_writes_no_page(self):
         (self.dir / "slides.md").write_text(SLIDES.replace("Takeaway: The order is the fix.\n", ""))
         code, out = self.present()

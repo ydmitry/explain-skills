@@ -188,6 +188,8 @@ def main(argv=None) -> int:
         return 1
     target = a.out or a.slides.with_suffix(".html")
     target.write_text(page)
+    for line, what in deck.warnings:
+        print(f"WARN line {line}: {what}")
     print(target)
     print(f"Page written: {render.plural(len(slides), 'slide')} ({sum(s['key'] for s in slides)} key), {render.plural(deck.nfig, 'figure')}.")
     if not a.png:

@@ -17,6 +17,7 @@ measured. Exit 0 when there is no problem.
   console         (measured) the page's script reported an error.
   WARN small-text-phone  (measured) on a phone held upright a label of a figure is drawn under 9.5 pixels.
   WARN card-stale        a picture in cards/ is older than the slides or a figure: make the pictures again.
+  WARN code              the label or the hints of a code block do not fit its lines, or it is over 40 lines long.
 
 The measured checks need the playwright package; without it they do not run and the output says so.
 --no-measure skips them.
@@ -152,6 +153,7 @@ def main(argv=None) -> int:
     if fresh is not None and seen.figures != deck.nfig:
         problems.append(("figures", f"the slides have {deck.nfig} mark(s) and the page holds {seen.figures} figure(s)"))
     warnings = stale_cards(a.page, a.slides, a.figures or a.slides.parent / "figures" / a.slides.stem)
+    warnings += [("code", f"line {line}: {what}") for line, what in deck.warnings]
     measured = False
     if not a.no_measure:
         found, warned, why = measure(a.page)
