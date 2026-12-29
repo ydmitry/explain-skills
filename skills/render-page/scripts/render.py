@@ -162,7 +162,7 @@ class Page:
                     out.append(self.picture(image.group(1), image.group(2), no))
                 i += 1
                 continue
-            if re.match(r"\s*<(?:[a-zA-Z/!])", line):
+            if re.match(r"\s*<(?!https?://|mailto:)[a-zA-Z/!]", line):
                 self.error(no, f"raw HTML ({line.strip()[:30]}): write it as Markdown")
                 i += 1
                 continue

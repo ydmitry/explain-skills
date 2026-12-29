@@ -269,6 +269,17 @@ class ManyLinks(Folder):
         code, out, html = self.render("# T\n\nThe page is <https://docs.example/a/very/long/path/to/the/page>.\n")
         self.assertIn('<a class="url" href="https://docs.example/a/very/long/path/to/the/page">', html)
 
+    def test_a_paragraph_may_open_with_an_address_in_angle_brackets(self):
+        code, out, html = self.render("# T\n\n<https://example.com/guide> says how.\n\n- <https://example.com/b>\n\n<mailto:me@example.com>\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn('<p><a class="url" href="https://example.com/guide">https://example.com/guide</a> says how.</p>', html)
+        self.assertIn('<li><a class="url" href="https://example.com/b">https://example.com/b</a></li>', html)
+        self.assertIn('<p><a class="url" href="mailto:me@example.com">me@example.com</a></p>', html)
+        code, out = run(C, self.page, self.text, "--no-measure")
+        self.assertEqual(code, 0, out)
+        code, out, html = self.render("# T\n\n<https://example.com/guide> and <b>raw</b>.\n")
+        self.assertIn("ERROR line 3: raw HTML (<b>)", out)
+
     def test_links_take_the_colour_of_the_text_and_the_accent_on_hover(self):
         code, out, html = self.render(f"# T\n\n{LINK_ROW}")
         style = re.search(r"<style>(.*?)</style>", html, re.S).group(1)
