@@ -43,6 +43,19 @@ class SkimCheck(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("1 section, 2 words", out)
 
+    def test_the_pipes_of_a_table_are_no_words(self):
+        table = "| Setting | Value |\n|---|---|\n" + "| the retry limit | five times a day |\n" * 40
+        code, out = self.check(f"# Title\n\n**It holds.**\n\n{table}")
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 section, 284 words", out)
+        code, out = self.check(f"# Title\n\n**It holds.**\n\n{table}" + "| the retry limit | five times a day |\n" * 3)
+        self.assertIn("section is 305 words", out)
+
+    def test_a_table_with_one_row_in_bold_is_not_mostly_bold(self):
+        table = "| Cut | Before | After | Lift |\n|---|---|---|---|\n" + "| the whole group | 31 | 34 | 3 |\n" * 4
+        code, out = self.check(f"# Title\n\n**It holds.** So it stays.\n\n{table}| **phones sold in the last spring** | **32** | **34** | **2** |\n")
+        self.assertEqual(code, 0, out)
+
     def test_a_long_run_of_bullets_is_listed(self):
         code, out = self.check("# Title\n\n**Nine things.**\n\n" + "".join(f"- item {i}\n" for i in range(9)))
         self.assertIn("9 bullets in a row", out)
