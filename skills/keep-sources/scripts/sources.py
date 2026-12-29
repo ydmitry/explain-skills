@@ -138,6 +138,17 @@ def write_rows(folder: Path, rows: list):
     (folder / "ledger.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
 
 
+def alone(folder: Path):
+    """From here to the end of the process no other call writes in this folder. Rows and origins are read, changed and written
+    back, so of two calls at once one would undo the other. The system frees the lock when the process ends, killed or not.
+    Where there is no such lock (Windows, some network drives) the call goes on without it."""
+    try:
+        import fcntl
+        fcntl.flock(os.open(folder, os.O_RDONLY), fcntl.LOCK_EX)
+    except (ImportError, OSError):
+        pass
+
+
 def origins(folder: Path) -> dict:
     path = folder / "snapshots" / "index.json"
     return json.loads(path.read_text()) if path.exists() else {}
@@ -170,6 +181,8 @@ def snap_image(a, folder: Path) -> int:
     stem = a.name[:-len(src.suffix)] if a.name.lower().endswith(src.suffix.lower()) else a.name
     name = stem + src.suffix.lower()
     target = folder / "snapshots" / name
+    folder.mkdir(parents=True, exist_ok=True)
+    alone(folder)
     if target.exists() and target.read_bytes() != src.read_bytes():
         print(f"{target} exists with another picture; a snapshot is a record, so pick another name")
         return 1
@@ -203,6 +216,8 @@ def snap(a) -> int:
     if not text.strip():
         print("nothing to save: the text is empty")
         return 1
+    folder.mkdir(parents=True, exist_ok=True)
+    alone(folder)
     name = a.name if a.name.endswith(".txt") else a.name + ".txt"
     target = folder / "snapshots" / name
     if target.exists() and target.read_text() != text:
@@ -257,6 +272,8 @@ def add(a) -> int:
         print(why)
         return 1
     span = min(spans, key=lambda s: abs(s[0] - a.near)) if a.near else spans[0]
+    folder.mkdir(parents=True, exist_ok=True)
+    alone(folder)
     rows = read_rows(folder)
     used = [int(r["id"][1:]) for r in rows if re.fullmatch(r"s\d+", str(r.get("id", "")))]
     row = {"id": f"s{max(used, default=0) + 1:02d}", "source": stored(folder, path), "lines": lines_of(span),
@@ -290,6 +307,7 @@ def show(a) -> int:
 
 def drop(a) -> int:
     folder = Path(a.folder)
+    alone(folder)
     rows = read_rows(folder)
     hit = [r for r in rows if r.get("id") == a.id]
     if not hit:
@@ -303,6 +321,7 @@ def drop(a) -> int:
 
 def check(a) -> int:
     folder = Path(a.folder)
+    alone(folder)
     if not (folder / "ledger.jsonl").exists() and not pictures(folder):
         print(f"ERROR no ledger in {folder}")
         print("FIX: 1 problem. Checked: nothing, there is no ledger.")
