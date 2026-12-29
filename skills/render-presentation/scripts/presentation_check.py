@@ -148,8 +148,6 @@ def main(argv=None) -> int:
     if seen.words != wanted:
         problems.append(("words-differ", page_check.first_difference(seen.words, wanted).replace("the text reads", "the slides read")))
     problems += [("network", n) for n in seen.net]
-    if re.search(r"@import|url\(\s*[\"']?(?:https?:)?//", html_text):
-        problems.append(("network", "a stylesheet asks for a file from the web"))
     if fresh is not None and seen.figures != deck.nfig:
         problems.append(("figures", f"the slides have {deck.nfig} mark(s) and the page holds {seen.figures} figure(s)"))
     warnings = stale_cards(a.page, a.slides, a.figures or a.slides.parent / "figures" / a.slides.stem)
