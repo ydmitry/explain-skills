@@ -46,7 +46,7 @@ def main() -> int:
         lines.append("sentences: not checked after a read")
     else:
         code, out = run("deslop-prose/scripts/prose_check.py", "check", text)
-        if "start" in out and ("no copy" in out.lower() or "missing" in out.lower() or "not found" in out.lower()):
+        if out.startswith("no copy from before the rewrite"):  # its first words only: the errors below them quote the text
             lines.append("sentences: not checked, no copy from before the sentence pass")
         else:
             step("sentences", code, out)
