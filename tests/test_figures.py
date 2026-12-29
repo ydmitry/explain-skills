@@ -715,6 +715,14 @@ class DrawnFreely(Folder):
         import xml.etree.ElementTree as ET
         self.assertEqual(ET.fromstring(self.placed()).get("aria-label"), claim)
 
+    def test_an_ampersand_in_the_drawings_own_title_ends_nothing(self):
+        """`place` writes the sentence in the title's place, so what the maker's title holds is no fault of the figure."""
+        svg = FREE.replace(">Checks<", ">Checks & <b>balances<")
+        self.draw(svg, None)
+        code, out = self.check()
+        self.assertEqual((code, self.last(out)), (0, "OK: nothing to fix. Checked: 1 mark, sizes not measured."), out)
+        self.assertNotIn("balances", self.placed(svg))
+
     def test_a_number_the_text_lacks_is_a_warning(self):
         self.draw(FREE.replace("3 of 8 pass", "3 of 8 pass in 42 ms"), None)
         code, out = self.check()
