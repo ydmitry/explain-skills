@@ -58,12 +58,26 @@
     // split-label [warn] with merge advice — the em-box artifact on stacked
     // 12px lines measures as gap<0 while the ink never touches. Deep stacked
     // overlaps (< -4u) and everything cross-parent keep the true tier.
+    // The upright box around a slanted label is mostly empty ground, so a pair with such a label is measured
+    // along the sides of the labels themselves: the widest gap over their directions, x and y for an upright pair.
+    const corners = el => {
+      const b = el.getBBox(), m = el.getScreenCTM();
+      return [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => [b.x + i * b.width, b.y + j * b.height])
+        .map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]);
+    };
+    const slanted = el => { const m = el.getScreenCTM(); return Math.abs(m.a * m.b) > 1e-6; };
+    const gapAlong = (p, q) => Math.max(...[p, q].flatMap(c => [c[1], c[2]].map(to => {
+      const dx = to[0] - c[0][0], dy = to[1] - c[0][1], len = Math.hypot(dx, dy) || 1;
+      const [u, v] = [p, q].map(k => k.map(([x, y]) => (x * dx + y * dy) / len));
+      return Math.max(Math.min(...u), Math.min(...v)) - Math.min(Math.max(...u), Math.max(...v));
+    })));
     for (let i = 0; i < texts.length; i++) {
       for (let j = i + 1; j < texts.length; j++) {
         const a = texts[i].r, b = texts[j].r;
         const gapX = Math.max(a.left, b.left) - Math.min(a.right, b.right);
         const gapY = Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom);
-        const sep = Math.max(gapX, gapY) / scale;   // <0 = true overlap
+        const tilted = slanted(texts[i].el) || slanted(texts[j].el);
+        const sep = (tilted ? gapAlong(corners(texts[i].el), corners(texts[j].el)) : Math.max(gapX, gapY)) / scale;   // <0 = true overlap
         if (sep < 3) {
           const sameParent = texts[i].el.parentNode === texts[j].el.parentNode;
           // centered, left- or right-aligned stack. Two lines of one label share an x, so when the
