@@ -807,6 +807,32 @@ class DrawnFreely(Folder):
             self.assertIn(piece, svg)
         self.assertNotIn("url(#arrow)", svg)
 
+    def test_a_renumbered_figure_keeps_its_style_rules(self):
+        """A mark added above it: its file gets the next number, and place runs again."""
+        self.placed()
+        self.text.write_text(self.text.read_text().replace("# Title\n", "# Title\n\nFigure: The checks run after each push.\n"))
+        first, second = self.figs / "fig-1.svg", self.figs / "fig-2.svg"
+        first.rename(second)
+        self.draw(FREE, None)
+        for _ in range(2):                                     # the second time changes nothing more
+            code, out = run(F, "place", self.text)
+            self.assertEqual(code, 0, out)
+            svg = second.read_text()
+            self.assertIn("<style>#fig-2 .big, #fig-2 text.b { font-size: 16px; } #fig-2 #fig-2-fig-1-box { stroke: #333; }</style>", svg)
+        # one that lost its rules to an earlier version of this script gets them back
+        second.write_text(svg.replace("#fig-2 .big, #fig-2 text.b {", "#fig-2 #fig-1 .big, #fig-2 #fig-1 text.b {"))
+        self.assertEqual(run(F, "place", self.text)[0], 0)
+        self.assertEqual(second.read_text(), svg)
+
+    def test_a_rule_for_the_root_still_names_the_root(self):
+        style = "<style>svg { color: #333; } /* type, sizes */ svg .big, :root > g { font-size: 16px; } #chart text { font-weight: 600; } svgx { x: 1; }</style>"
+        drawn = re.sub(r"<style>.*?</style>", style, FREE).replace("<svg ", '<svg id="chart" ', 1)
+        svg = self.placed(drawn)
+        self.assertIn("<style>#fig-1 { color: #333; } /* type, sizes */ #fig-1 .big, #fig-1 > g { font-size: 16px; } "
+                      "#fig-1 text { font-weight: 600; } #fig-1 svgx { x: 1; }</style>", svg)
+        self.assertEqual(self.placed(svg), svg)
+        self.assertIn("<style>#fig-1 svg { color: #333; }", self.placed(drawn.replace("<defs>", '<svg x="5"/><defs>')))   # may mean the inner one
+
     def test_place_twice_changes_nothing_more(self):
         once = self.placed()
         self.assertEqual(run(F, "place", self.text)[0], 0)
