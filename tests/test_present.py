@@ -114,6 +114,14 @@ class Present(Folder):
         self.assertNotIn("<figcaption>", page)
         self.assertEqual(page.count(CLAIM), 1)            # only as the figure's accessible name
 
+    def test_a_figures_own_root_style_is_kept_and_its_size_is_the_slides(self):
+        svg = self.dir / "figures" / "slides" / "fig-1.svg"
+        for style, kept in (("", []), (' style="font-size:11px;width:900px"', ["font-size:11px"]), (' style="height:20px"', [])):
+            svg.write_text(FIG.replace("<svg", "<svg" + style, 1))
+            self.present()
+            root = re.search(r'<svg [^>]*id="fig-1"[^>]*>', self.page()).group(0)
+            self.assertEqual(re.findall(r'\sstyle="([^"]*)"', root), kept, root)
+
     def test_the_notes_are_in_the_page_and_the_key_line_is_not(self):
         self.present()
         page = self.page()
