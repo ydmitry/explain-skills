@@ -53,6 +53,11 @@ class Numbers(Case):
         for known in ("770", "14214", "14 March", "99"):
             self.assertNotIn(known + " |", out.replace(", ", " | "))
 
+    def test_a_date_that_starts_a_line_of_a_json_source_is_known(self):
+        (self.work / "log.jsonl").write_text(json.dumps({"text": "Shipped.\nMarch 14 it was. Next step:\nMarch 20."}) + "\n")
+        code, out = self.sh("numbers", "text.md", "--source", "notes.md", "--source", "log.jsonl")
+        self.assertIn("0 lines with a number to check.", out)
+
     def test_no_source_at_all_is_refused(self):
         code, out = self.sh("numbers", "text.md")
         self.assertNotEqual(code, 0)
@@ -170,6 +175,15 @@ checked: 5 statements, contradicted: 1, no source: 0
         self.assertIn("these words are not in the text", out)
         self.assertIn("OK: no contradiction counts; 1 reported but not counted", out)
 
+    def test_words_after_an_escape_of_a_json_source_are_found(self):
+        # in a JSON file a line end is the two signs \\n, and `\\nThe` is no word of anybody
+        (self.work / "notes.md").write_text(json.dumps({"text": "It failed.\nThe replay showed a \u201clock\u201d held.\tNot a cache."}) + "\n")
+        for source in ("The replay showed a \u201clock\u201d held", "It failed. The replay showed", "lock held. Not a cache"):
+            code, out = self.quotes(f"contradicted:\n  text: The cause is the cache.\n  source: {source}\n  at: notes.md\n  says: the lock\n\n"
+                                    "checked: 5 statements, contradicted: 1, no source: 0\n")
+            self.assertEqual(code, 1, out)
+            self.assertIn("FIX: 1 contradiction counts.", out)
+
     def short_lines(self):
         """The text gets a table row and a sentence of two words; the notes a line of two words."""
         (self.work / "text.md").write_text(TEXT + "\n| Setting | Value |\n|---|---|\n| Retries | 3 |\n\nNot fixed.\n")
@@ -266,6 +280,18 @@ class Shown(Case):
         self.assertEqual(code, 1, out)
         self.assertIn('NOT FOUND line 1: "the database was down all night long"', out)
         self.assertIn("FIX: 1 problem. Checked: 1 quote, 0 found in the sources.", out)
+
+    def test_a_quote_over_a_line_end_of_a_json_source_is_found(self):
+        said = 'The replay showed the lock.\nThen he said "wait for the caf\u00e9" and left.'
+        (self.work / "notes.md").write_text(json.dumps({"text": said}) + "\n")
+        code, out = self.shown('> The replay showed the lock.\n> Then he said "wait for the caf\u00e9" and left.\n')
+        self.assertEqual(code, 0, out)
+        self.assertIn("Checked: 1 quote, 1 found in the sources.", out)
+
+    def test_a_backslash_of_another_source_stays_as_it_is(self):
+        (self.work / "notes.md").write_text("The log goes to C:\\new\\table by default.\n")
+        code, out = self.shown('"The log goes to C:\\new\\table by default."\n')
+        self.assertEqual(code, 0, out)
 
     def test_a_quote_cut_with_dots_is_found_when_each_piece_is(self):
         code, out = self.shown('"The 504 errors cluster ... about 770 each" is what they saw.\n')

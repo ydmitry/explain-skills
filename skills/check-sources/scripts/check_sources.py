@@ -98,9 +98,17 @@ def words(text: str) -> list:
     return re.findall(r"\w+", (text or "").lower())
 
 
+def unescaped(text: str) -> str:
+    """The text and, where it holds escapes, the text once more with them read: in a JSON source a line end is the two
+    signs `\\n`, and `\\nThe` is no word. Added, not put in its place: `C:\\new` in another source is what it says."""
+    read = re.sub(r'(?:\\u[0-9a-fA-F]{4})+|\\["\\/bfnrt]', lambda m: json.loads(f'"{m.group(0)}"'), text)
+    return text if read == text else f"{text}\n{read}"
+
+
 def index(text: str):
     """What the sources hold: their numbers, their (month, day) pairs (a bare day given with a weekday counts
     for that day in any month), and their words as one string."""
+    text = unescaped(text)
     nums = {number(m.group(0)) for m in NUM.finditer(text)}
     days = {d[2] for d in dates(text)} | {(0, int(m.group(1))) for m in WEEKDAY.finditer(text)}
     return nums, days, " " + " ".join(words(text)) + " "
@@ -417,7 +425,7 @@ def shown(a) -> int:
                   "keep-sources (`snap --image`, with where and when it was taken), or take it out")
     if pics:
         print(f"{plural(len(pics), 'picture')}, {saved} saved as a source.")
-    source = norm("\n".join(p.read_text(errors="replace") for p in files))
+    source = norm(unescaped("\n".join(p.read_text(errors="replace") for p in files)))
     count = {"found": 0, "near": 0, "not found": 0}
     for i, q in quoted(text):
         got = lookup(q, source)
