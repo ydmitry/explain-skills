@@ -1,9 +1,11 @@
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from util import run
+from util import SKILLS, run
 
 S = "keep-sources/scripts/sources.py"
 CONFIG = """# retry settings
@@ -113,6 +115,50 @@ class Add(Case):
         self.assertEqual(code, 0, out)
         self.assertIn("2 places", out)
         self.assertEqual(self.rows()[0]["lines"], "3")
+
+    def together(self, *calls):
+        """Run the calls at the same time, each a command of its own, and wait for all of them."""
+        started = [subprocess.Popen([sys.executable, str(SKILLS / S), *map(str, c)], cwd=self.work, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True) for c in calls]
+        for p in started:
+            out = p.communicate(timeout=60)[0]
+            self.assertEqual(p.returncode, 0, out)
+
+    def test_calls_at_the_same_time_keep_every_row_and_every_origin(self):
+        self.add("MAX_RETRIES = 5", "It retries 5 times.")
+        row = self.rows()[0]  # a long ledger makes each call read and write for long enough to meet the others
+        (self.folder / "ledger.jsonl").write_text("".join(json.dumps({**row, "id": f"s{i:02d}"}) + "\n" for i in range(1, 4001)))
+        shot = self.work / "shot.png"
+        shot.write_bytes(b"\x89PNG")
+        self.together(*[("add", self.folder, "--source", "config.py", "--quote", "TIMEOUT_S = 600", "--says", f"Row {i}.", "--calc", f"{i}")
+                        for i in range(6)],
+                      ("drop", self.folder, "s07", "--why", "x"), ("check", self.folder),
+                      *[("snap", self.folder, f"said-{i}", "--text", "x" * 10, "--origin", "y" * 200_000) for i in range(4)],
+                      *[("snap", self.folder, f"shot-{i}", "--image", shot, "--origin", "staging") for i in range(2)])
+        rows = self.rows()
+        self.assertEqual(sorted(r["says"] for r in rows[4000:]), [f"Row {i}." for i in range(6)])
+        self.assertEqual(len({r["id"] for r in rows}), 4006)
+        self.assertEqual(rows[6]["dropped"], "x")
+        self.assertEqual(len(json.loads((self.folder / "snapshots" / "index.json").read_text())), 6)
+
+    def test_a_call_killed_in_the_middle_does_not_hold_up_the_next_one(self):
+        self.add("MAX_RETRIES = 5", "It retries 5 times.")
+        slow = self.work / "slow.txt"
+        subprocess.run(["mkfifo", str(slow)], check=True)
+        (self.folder / "ledger.jsonl").write_text(json.dumps({**self.rows()[0], "source": str(slow)}) + "\n")
+        held = subprocess.Popen([sys.executable, str(SKILLS / S), "check", str(self.folder)])
+        with open(slow, "w"):  # opens when check reads its source, between reading the rows and writing them
+            held.kill()
+            held.wait()
+        self.together(("add", self.folder, "--source", "config.py", "--quote", "TIMEOUT_S = 600", "--says", "It waits 600 s."))
+        self.assertEqual([r["id"] for r in self.rows()], ["s01", "s02"])
+
+    def test_a_system_without_file_locks_works_as_before(self):
+        code = "import runpy, sys; sys.modules['fcntl'] = None; sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')"
+        done = subprocess.run([sys.executable, "-c", code, str(SKILLS / S), "add", str(self.folder), "--source", "config.py",
+                               "--quote", "MAX_RETRIES = 5", "--says", "It retries 5 times."], cwd=self.work, capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual(len(self.rows()), 1)
 
     def test_a_missing_source_and_a_long_quote_are_refused(self):
         self.assertEqual(self.add("x y z", "Something.", source="nowhere.txt")[0], 1)
