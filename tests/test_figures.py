@@ -766,6 +766,21 @@ class DrawnFreely(Folder):
         self.assertEqual(self.last(out), "OK: nothing to fix. Checked: 1 mark, sizes not measured.")
         self.assertEqual(code, 0, out)
 
+    def test_a_colour_it_names_itself_is_its_own(self):
+        """`look` calls a variable that the file defines no fault, so `check` does too, and `place` keeps it where the shapes can read it."""
+        for on in ("svg", ":root", "g, svg", "#fig-1"):
+            svg = self.placed(FREE.replace("<style>", f"<style>{on} {{ --sky: #e3f4ea; }} ").replace('fill="#e3f4ea"', 'fill="var(--sky)"'))
+            self.assertRegex(svg, r"#fig-1 \{ ?--sky: #e3f4ea; ?\}", on)
+            self.assertIn("data-own", svg)
+            self.assertIn("data-ground", svg)
+            self.assertNotIn("data-tokens", svg)
+
+    def test_a_colour_name_that_nothing_defines_is_still_a_problem(self):
+        self.draw(FREE.replace('fill="#e3f4ea"', 'fill="var(--sky)"').replace("<style>", "<style>svg { --sea: #e3f4ea; } "), None)
+        code, out = self.check()
+        self.assertIn("--sky is no token", out)
+        self.assertEqual(code, 1, out)
+
     def test_place_gives_it_the_sentence_the_id_the_size_and_a_light_ground(self):
         svg = self.placed()
         root = svg[:svg.index(">")]
