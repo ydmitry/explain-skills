@@ -104,7 +104,8 @@ def main() -> int:
         body = lines[1:] if lines[0].startswith("#") else lines
         name = head.lstrip("# ")[:50]
         skim.append("\n" + head)
-        words = len(" ".join(outside_code(body)).split())
+        tokens = " ".join(outside_code(body)).split()
+        words = sum(bool(re.search(r"[^\W_]", t)) for t in tokens)  # not the pipes of a table, not the sign of a list item
         total += words
         # the stars of `**kwargs` or `src/**/*.ts` mark nothing: out of the way until a line is shown
         said = [re.sub(r"`[^`]+`", lambda m: m.group(0).replace("*", "\0"), l) for l in outside_code(body)]
@@ -115,8 +116,8 @@ def main() -> int:
             problems.append(f"{name}: section is {words} words (over {MAX_SECTION}); split it")
         if words > 40 and not bold:
             problems.append(f"{name}: nothing in bold; mark the one thing that matters most here")
-        if words > 40 and len(emphasis.split()) / words > MAX_BOLD:
-            problems.append(f"{name}: {100 * len(emphasis.split()) // words}% of the section is bold beyond its labels; keep one key point")
+        if words > 40 and len(emphasis.split()) / len(tokens) > MAX_BOLD:  # of all that stands there, so one bold row of a table is fine
+            problems.append(f"{name}: {100 * len(emphasis.split()) // len(tokens)}% of the section is bold beyond its labels; keep one key point")
         run = []
         for line, code in zip(body + [""], code_lines(body) + [False]):
             if not code and re.match(r"\s*([-*]|\d+\.) ", line):
