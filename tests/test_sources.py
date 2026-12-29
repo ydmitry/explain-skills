@@ -236,6 +236,18 @@ class Pictures(Case):
         self.assertEqual(len(entry["sha256"]), 64)
         self.assertIn("snapshots/errors-1405.png", out)
 
+    def test_the_line_for_the_text_gives_a_path_that_is_there_and_says_from_where(self):
+        for folder, beside, link in [("sources/job", self.work, "sources/job/snapshots/shot-1.png"),
+                                     (self.work / "docs" / "sources" / "job", self.work / "docs", "sources/job/snapshots/shot-1.png"),
+                                     ("out/evidence", self.work / "out", "evidence/snapshots/shot-1.png"),
+                                     ("evidence", self.work, "evidence/snapshots/shot-1.png")]:
+            with self.subTest(folder=folder):
+                code, out = self.sh("snap", folder, "shot-1", "--image", self.shot, "--origin", "staging, 14:05")
+                self.assertEqual(code, 0, out)
+                self.assertIn(f"![what it shows]({link})", out)
+                self.assertTrue((beside / link).is_file())
+                self.assertIn(f"a text in {beside}", out)
+
     def test_a_picture_without_an_origin_is_refused(self):
         code, out = self.snap(origin=None)
         self.assertEqual(code, 1, out)
