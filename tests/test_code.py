@@ -53,6 +53,11 @@ class Label(unittest.TestCase):
         for line, said in (("Avoid:", " no"), ("**Prefer:**", " yes"), ("Before:", ""), ("`do.py:3`", "")):
             self.assertEqual(B.verdict(B.label_of(line)), said, line)
 
+    def test_do_not_judges_as_dont_does_and_do_still_praises(self):
+        for line, said in (("Do not:", " no"), ("**Do NOT write:**", " no"), ("Don't:", " no"), ("Don’t:", " no"), ("Do:", " yes"), ("Do this:", " yes"),
+                           ("Not nested:", "")):
+            self.assertEqual(B.verdict(B.label_of(line)), said, line)
+
 
 class Changed(unittest.TestCase):
     def words(self, *body):
