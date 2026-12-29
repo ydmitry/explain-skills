@@ -808,4 +808,4 @@ class DrawnFreely(Folder):
         self.assertEqual(frame, "rgb(255, 255, 255)", "the frame around a white card is white too")
         self.assertIn("Helvetica", got[0][1])
         deck = (SKILLS / "render-presentation/assets/deck.html").read_text()
-        self.assertIn(".fig svg:not([data-own]) text", deck)
+        self.assertIn(".fig > svg:not([data-own]) text", deck)
