@@ -44,7 +44,7 @@ class Deck(render.Page):
             return ""
         svg = re.search(r'<div class="fig">(.*)</div>', made, re.S).group(1)
         root = render.ROOT.search(svg)
-        tag = re.sub(r"\sstyle=(\"[^\"]*\"|'[^']*')", "", root.group(0))
+        tag = re.sub(r";?max-width:[^;\"]*;min-width:[^;\"]*(?=\">$)", "", root.group(0)).replace(' style=""', "")   # the page's sizes; its own look stays
         return f'<div class="fig">{svg[:root.start()] + tag + svg[root.end():]}</div>'
 
 

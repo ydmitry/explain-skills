@@ -370,7 +370,7 @@ class Page:
             return ""
         width = float(box.group(1))
         tag = re.sub(r"\s(?:width|height|style)=(\"[^\"]*\"|'[^']*')", "", root.group(0))
-        tag = tag[:-1].rstrip() + f' style="max-width:{width:g}px;min-width:{width * SHRINK:g}px">'
+        tag = tag[:-1].rstrip() + f' style="{own_look(root.group(0))}max-width:{width:g}px;min-width:{width * SHRINK:g}px">'
         svg = svg[:root.start()] + tag + svg[root.end():]
         return f'<figure>\n<figcaption>{self.inline(raw, line)}</figcaption>\n<div class="fig">{own_names(svg, fid)}</div>\n</figure>'
 
@@ -406,6 +406,14 @@ def pairs(blocks: list) -> list:
         else:
             out.append(b)
     return out
+
+
+def own_look(root: str) -> str:
+    """The style on a figure's root without a size or a place, which the page gives it: its labels are drawn for that font and that size."""
+    style = re.search(r"\sstyle=(\"[^\"]*\"|'[^']*')", root)
+    rules = re.findall(r"(?:[^;\"'(]|\"[^\"]*\"|'[^']*'|\([^)]*\))+", html.unescape(style.group(1)[1:-1])) if style else []
+    layout = r"(?i)\s*(?:(?:(?:min|max)-)?(?:width|height)|position|inset|top|right|bottom|left|display|float|flex|margin)\b"
+    return "".join(html.escape(r.strip()) + ";" for r in rules if r.strip() and not re.match(layout, r))
 
 
 def plain(md: str) -> str:
