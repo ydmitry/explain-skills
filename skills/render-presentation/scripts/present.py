@@ -39,7 +39,7 @@ class Deck(render.Page):
     """render-page's reader of Markdown, with a figure shown bare: on a slide the title is its caption."""
 
     def figure(self, raw: str, line: int) -> str:
-        made = super().figure(raw, line)
+        made = self.still(super().figure(raw, line), line)
         if not made:
             return ""
         svg = re.search(r'<div class="fig">(.*)</div>', made, re.S).group(1)
