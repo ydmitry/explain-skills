@@ -5,12 +5,13 @@
     scan  FILE                     list the lines that hold a known tell of machine-written prose
     check FILE [--before OTHER] [--gone VALUE ...]
                                    compare the file with the copy: same headings, lists, tables, bold and code;
-                                   every number, code name and link kept; none added. The last line
-                                   starts with OK, or with FIX and the number of problems.
+                                   every number, code name and link kept; no number or code name added. The
+                                   last line starts with OK, or with FIX and the number of problems.
 
 scan is a finder, not a grade: a listed line may be fine, and it cannot see forced threes, closers that repeat
 or a paragraph that says nothing. check exits 0 when there is nothing to fix. --gone VALUE accepts the loss of
-one number, code name or link that stood only in a sentence the rewrite was right to cut.
+one number, code name or link that stood only in a sentence the rewrite was right to cut. An added link, or an
+added path to a file, points at a source and states nothing: it is a NOTE.
 """
 import argparse
 import hashlib
@@ -21,6 +22,7 @@ from pathlib import Path
 
 NUM = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*")
 LINK = re.compile(r"\[([^\]]*)\]\(\s*<?([^\s)>]+)")  # [words](address): the words and the address
+PATH = re.compile(r"[\w./-]+\.[A-Za-z]\w*(?::\d+(?:[-–]\d+)?|#L\d+(?:-L?\d+)?)|[\w.-]*/[\w./-]*\.[A-Za-z]\w*")  # a.py:12, src/a.py
 START = r"(?:^|(?<=[.!?:] ))"  # the start of a line or of a sentence
 
 TELLS = [
@@ -142,6 +144,20 @@ def plain(line: str) -> str:
     return re.sub(r"https?://\S+", " ", line)
 
 
+def unpointed(text: str) -> str:
+    """The prose without what only says where a source is: a path, and in a link's words a number that its address
+    holds too, as in [a.py, line 12](a.py#L12)."""
+    def words(m):
+        place = re.findall(r"[#/L-](\d+)", m.group(2))
+        return "[" + NUM.sub(lambda n: " " if n.group(0) in place else n.group(0), m.group(1)) + "](" + m.group(2)
+    return PATH.sub(" ", plain(LINK.sub(words, text)))
+
+
+def points(name: str, links: set) -> bool:
+    """Whether a code name says where a source is: a path, or the name of the file that a link leads to."""
+    return bool(PATH.fullmatch(name)) or name in {re.split(r"[#?]", to)[0].rstrip("/").split("/")[-1] for to in links}
+
+
 def shape(text: str) -> dict:
     """What a sentence-level rewrite must leave as it is, and the facts it must keep."""
     lines = body_lines(text)
@@ -170,6 +186,7 @@ def shape(text: str) -> dict:
     # the number that starts an item of a numbered list is its place in the list, not a fact of the text
     said = "\n".join(re.sub(r"^\s*\d+[.)]", " ", line) if kind == "item" else line
                      for _, line, kind in lines if kind not in ("code", "blank"))
+    names = re.findall(r"`([^`\n]+)`", prose)
     led_to = {}
     for words, to in LINK.findall(prose):
         led_to.setdefault(" ".join(words.split()), set()).add(to)
@@ -177,9 +194,11 @@ def shape(text: str) -> dict:
         "sections": sections,
         "code": code,
         "numbers": {number(m.group(0)) for m in NUM.finditer(plain(said))},
-        "names": set(re.findall(r"`([^`\n]+)`", prose)),
+        "stated": {number(m.group(0)) for m in NUM.finditer(unpointed(said))},
+        "names": set(names),
         "links": set(re.findall(r"https?://[^\s)>\]]+", prose)) | {to for _, to in LINK.findall(prose)},
         "led_to": led_to,
+        "pointers": len(LINK.findall(prose)) + len(re.findall(r"https?://", LINK.sub(" ", prose))) + sum(bool(PATH.fullmatch(n)) for n in names),
         "words": len(re.sub(r"[#*|`>-]", " ", prose).split()),
     }
 
@@ -231,6 +250,7 @@ def compare(before: str, after: str, gone=()):
     old, new = shape(before), shape(after)
     gone_ok = {number(g) for g in gone} | set(gone)
     errors, notes = [], []
+    more = new["pointers"] > old["pointers"]  # else a new address or line stands in the place of an old one
     heads_old = [s["heading"] for s in old["sections"]]
     heads_new = [s["heading"] for s in new["sections"]]
     if heads_old != heads_new:
@@ -257,7 +277,10 @@ def compare(before: str, after: str, gone=()):
             else:
                 errors.append(f"{label} lost: {v} (put it back, or pass --gone \"{v}\" when its whole sentence had to go)")
         for v in sorted(new[key] - old[key]):
-            errors.append(f"{label} added: {v} (this pass adds no fact)")
+            if more and (key == "links" or key == "names" and points(v, new["links"])):
+                notes.append(f"{label} added: {v} (it points at a source and states nothing; see that it leads there)")
+            elif not more or key == "names" or v in new["stated"]:
+                errors.append(f"{label} added: {v} (this pass adds no fact)")
     for words, was in sorted(old["led_to"].items()):
         for to in sorted(new["led_to"].get(words, set()) - was):
             if to in old["links"]:

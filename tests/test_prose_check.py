@@ -178,6 +178,34 @@ class Check(Case):
                                     "# Setup\n\nRead [the guide](docs/install.md) first.\n")
         self.assertEqual(code, 0, out)
 
+    def test_an_added_pointer_to_a_source_is_a_note_and_fails_nothing(self):
+        for pointer in ("([retry.py](src/retry.py#L12))", "([`retry.py:12`](src/retry.py#L12))", "([retry.py, line 12](src/retry.py#L12))",
+                        "(`src/retry.py:12`)", "(`src/retry.py:12-14`)", "(`src/retry.py`)", "(https://example.com/pull/212)"):
+            code, out = self.check(AFTER.replace("retried 5 times.", f"retried 5 times {pointer}."))
+            self.assertEqual(code, 0, pointer + "\n" + out)
+            self.assertRegex(out, r"NOTE (link|code name) added: \S+ \(it points at a source", pointer)
+        code, out = self.check(AFTER.replace("## Limits", "![Five tries](figures/text/fig-1.svg)\n\n## Limits"))
+        self.assertEqual(code, 0, out)
+
+    def test_a_pointer_brings_no_fact_in_and_hides_no_loss(self):
+        for change, says in ((("retried 5 times.", "retried [7 times](src/retry.py#L12)."), "number added: 7"),
+                             (("retried 5 times.", "retried 5 times by [`Retrier`](src/retry.py#L12)."), "code name added: Retrier"),
+                             (("retried 5 times.", "retried 5 times by `group.pid`."), "code name added: group.pid"),
+                             (("waits 600 seconds.", "waits ([retry.py](src/retry.py#L12))."), "number lost: 600"),
+                             (("https://example.com/retries", "https://example.com/tries"), "link lost: https://example.com/retries")):
+            code, out = self.check(AFTER.replace(*change))
+            self.assertEqual(code, 1, out)
+            self.assertIn("ERROR " + says, out)
+
+    def test_a_pointer_that_changed_is_no_added_one(self):
+        before = "# Setup\n\nThe [API docs](api.md) and [the log, line 3](run.log) are public. See [the guide](api.md), `src/api.py:12` and `src/api.py:12` again. It takes 3 steps.\n"
+        for old, new, says in (("[API docs](api.md)", "[API docs](https://example.com/api)", "link added: https://example.com/api"),
+                               ("`src/api.py:12` again", "`src/api.py:99` again", "code name added: src/api.py:99"),
+                               ("line 3]", "line 99]", "number added: 99")):
+            code, out = self.check_pair(before, before.replace(old, new))
+            self.assertEqual(code, 1, out)
+            self.assertIn("ERROR " + says, out)
+
     def test_before_names_another_copy(self):
         other = self.work / "other.md"
         other.write_text(AFTER)

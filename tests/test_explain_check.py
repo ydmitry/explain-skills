@@ -51,6 +51,18 @@ class OneCommand(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("sentences", self.last(out))
 
+    def test_the_link_that_a_warning_asks_for_can_be_added_after_the_sentence_pass(self):
+        bare = "# Report\n\n## Nobody was paged\n\n**The alert was off for 7 days.** " + " ".join(["word"] * 45) + ".\n"
+        self.text.write_text(bare)
+        run("deslop-prose/scripts/prose_check.py", "start", self.text)
+        self.assertIn('WARN no-link section "Nobody was paged"', run(E, self.text)[1])
+        for pointer in ("([alerts.yml](ops/alerts.yml#L41))", "(`ops/alerts.yml:41`)"):
+            self.text.write_text(bare.replace("7 days.", f"7 days {pointer}."))
+            code, out = run(E, self.text)
+            self.assertEqual(code, 0, out)
+            self.assertNotIn("WARN no-link", out)
+            self.assertIn("sentences: nothing to fix", out)
+
     def test_with_no_copy_the_sentence_check_is_left_out_and_said_so(self):
         self.text.write_text(GOOD)
         code, out = run(E, self.text)
