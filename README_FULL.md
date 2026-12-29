@@ -96,11 +96,11 @@ A counted contradiction blocks. A statement with no source does not: the writer 
 
 ## cold-read
 
-**"Can you understand this?" is a question a patient reader always passes.** So fresh subagents read it, in the role of the least-informed person the text is for. A model cannot forget what it knows, so it reads like an expert from outside: where it gets stuck a person will too, and a pass proves little.
+**"Can you understand this?" is a question a patient reader always passes.** So a fresh subagent reads it, in the role of the least-informed person the text is for. A model cannot forget what it knows, so it reads like an expert from outside: where it gets stuck a person will too, and a pass proves little.
 
 The author's report to you says so in a line of its own.
 
-One gets only the first screen and says what point it gives. A second reads the whole text and says its one point in two sentences, where it found it, and what it had to guess.
+The reader first writes down what point the first screen gives. Then it reads the whole text and says its one point in two sentences, where it found it, and what it had to guess.
 
 The read blocks on four things: the point is missed, the first screen does not hold it, a word of the point had to be guessed, or a text written for a decision names no next step. Everything else the reader lists is a minor gap.
 
@@ -258,7 +258,9 @@ Few readers open a pointer. In one month of English Wikipedia logs, 0.29% of pag
 
 A guessed word, which had blocked 11 of 12 write-ups on Claude Haiku, was listed in 1 of 24 reads.
 
-The skill asks its reader to read the first screen before the rest. All 34 sessions of the one-reader run opened the whole document at once, so the skill now gives the first screen a reader of its own. The two columns are one round each, and no bar was set for the difference between them.
+The skill asks its reader to read the first screen before the rest. All 34 sessions of the one-reader run opened the whole document at once, so from that day the skill gave the first screen a reader of its own. The two columns are one round each, and no bar was set for the difference between them.
+
+**Since 2026-12-02 one reader does it all again.** On 46 reads its line about the first screen found the point missing about as often as a reader given only those lines: 12 against 12 of 12 where they held nothing of the document, 6 against 6 of 10 with the summary at the end, 14 against 13 of 24 untouched.
 
 ## What the runs on that reader do not show
 
