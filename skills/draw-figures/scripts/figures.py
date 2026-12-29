@@ -199,6 +199,8 @@ def finish(svg: str, mark: dict) -> str:
     if free and box and "data-ground=" not in rest:
         x, y, w, h = box.groups()
         rest = f'\n  <rect data-ground="" x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="#ffffff"/>' + rest
+    # said as a style too: a rule of the figure's own for every rect outranks the attribute, and would paint the card
+    rest = re.sub(r'(<rect data-ground="[^>]* fill="#ffffff")/>', r'\1 style="fill:#ffffff;fill-opacity:1;stroke:none;opacity:1"/>', rest)
     return head + tag + rest
 
 
