@@ -94,6 +94,17 @@ class Render(Folder):
         self.assertIn("<code>run.log</code>", html)
         self.assertIn('<a href="https://example.com/guard">documented</a>', html)
 
+    def test_marks_inside_code_do_not_close_the_text_around_it(self):
+        code, out, html = self.render("# T\n\n**It covers only `src/**/*.ts`.** Then *all `*.md` files* and ~~the `~~old` ones~~, **5 ` more**.\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn("<strong>It covers only <code>src/**/*.ts</code>.</strong>", html)
+        self.assertIn("<em>all <code>*.md</code> files</em>", html)
+        self.assertIn("<del>the <code>~~old</code> ones</del>", html)
+        self.assertIn("<strong>5 ` more</strong>", html)              # a backtick with no partner opens no code
+        (self.root / "dot.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        code, out, html = self.render("# T\n\n![**Only `src/**`**, not `**`](dot.png)\n")
+        self.assertIn('<img alt="Only src/**, not **"', html)
+
     def test_lists_nest_and_a_table_and_code_and_a_quote_are_rendered(self):
         code, out, html = self.render()
         flat = re.sub(r"\s+", " ", html)
