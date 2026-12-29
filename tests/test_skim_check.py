@@ -113,6 +113,21 @@ class SkimCheck(unittest.TestCase):
         self.assertNotIn("paragraph of", out)
         self.assertEqual(code, 0, out)
 
+    def test_stars_in_code_mark_nothing_in_bold(self):
+        prose = "The client passes every option on. " + "word " * 40
+        block = "```js\n/** How often a failed charge is asked for again before it is given up. */\nconst MAX = 5;\n/** Waits longer after each try. */\n```\n"
+        for code in (block, "It reads `src/**/*.ts` and most of the files that stand next to those, then `lib/**/*.ts`.\n"):
+            status, out = self.check(f"# Title\n\n**It passes them on.** {prose}\n\n{code}")
+            self.assertEqual(status, 0, out)
+            status, out = self.check(f"# Title\n\n{prose}\n\n{code}")
+            self.assertIn("nothing in bold", out)
+
+    def test_code_in_bold_words_is_shown_whole_in_the_skim_view(self):
+        code, out = self.check("# Title\n\nThe rule is narrow. It says more here. **It covers only `src/**/*.ts` files.** Nothing else.\n", "--skim")
+        self.assertIn("    bold: It covers only `src/**/*.ts` files.\n", out)
+        code, out = self.check("# Title\n\nThe rule is narrow.\n\n```\nf(**a, **b)\n```\n", "--skim")
+        self.assertNotIn("bold:", out)
+
     def test_a_list_in_a_code_block_is_not_a_run_of_bullets(self):
         yaml = "```yaml\nsteps:\n" + "".join(f"  - run: step{i}\n" for i in range(10)) + "```\n"
         code, out = self.check("# Title\n\n## Install\n\n**Run the steps below.** They run in order.\n\n" + yaml)
