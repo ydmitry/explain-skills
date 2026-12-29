@@ -110,13 +110,23 @@ def number(s: str) -> str:
     return re.sub(r",(?=\d{3}(?!\d))", "", s)
 
 
+def opened(line: str, was):
+    """The line that opened the code block a text is in after `line`, false outside one; `was` is the same before it. A block
+    closes only at a bare fence of its own sign, as long as its first or longer, less than four spaces further in: four
+    backticks can show three."""
+    run, top = (re.match(r"(\s*)(```+(?=[^`]*$)|~~~+)(.*)", x.expandtabs(4)) for x in (line, was or ""))
+    if not run or not top:
+        return line if run else was
+    return "" if run[2].startswith(top[2]) and not run[3].strip() and len(run[1]) < len(top[1]) + 4 else was
+
+
 def body_lines(text: str):
     """The text as (line number, line, kind) with kind one of heading, code, quote, table, item, para, blank."""
     out, fenced = [], False
     for i, line in enumerate(text.splitlines(), 1):
         s = line.strip()
-        if s.startswith("```") or s.startswith("~~~"):
-            fenced = not fenced
+        if opened(line, fenced) != fenced:
+            fenced = opened(line, fenced)
             out.append((i, line, "code"))
         elif fenced:
             out.append((i, line, "code"))

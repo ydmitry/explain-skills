@@ -35,6 +35,16 @@ FIELD = re.compile(r"(Takeaway|Notes|Key):\s*(.*?)\s*$")
 CARD = (1366, 1000)   # the proportion a chat shows a picture in without cutting it; saved at twice this size
 
 
+def opened(line: str, was):
+    """The line that opened the code block a text is in after `line`, false outside one; `was` is the same before it. A block
+    closes only at a bare fence of its own sign, as long as its first or longer, less than four spaces further in: four
+    backticks can show three."""
+    run, top = (re.match(r"(\s*)(```+(?=[^`]*$)|~~~+)(.*)", x.expandtabs(4)) for x in (line, was or ""))
+    if not run or not top:
+        return line if run else was
+    return "" if run[2].startswith(top[2]) and not run[3].strip() and len(run[1]) < len(top[1]) + 4 else was
+
+
 class Deck(render.Page):
     """render-page's reader of Markdown, with a figure shown bare: on a slide the title is its caption."""
 
@@ -54,8 +64,8 @@ def read(lines: list, skipped: int):
     title_at, cover, slides, cur, fenced = None, [], [], None, False
     for i, line in enumerate(lines):
         no = skipped + i + 1
-        if re.match(r"\s*(```|~~~)", line):
-            fenced = not fenced
+        if opened(line, fenced) != fenced:
+            fenced = opened(line, fenced)
         elif not fenced:
             head = re.match(r"(#{1,2})\s+(.*?)\s*#*\s*$", line)
             if head and len(head.group(1)) == 1 and title_at is None and cur is None:
