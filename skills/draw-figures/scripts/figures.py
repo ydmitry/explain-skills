@@ -604,6 +604,32 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
     return out
 
 
+def placed_claim(path: Path):
+    """The sentence that `place` wrote into a figure file as its label; None for a file it never finished: that label is its maker's."""
+    svg = path.read_text() if path.exists() else ""
+    root = ROOT.search(svg)
+    placed = root and ("data-own=" in root.group(0) or TOKENS.search(svg))
+    label = re.search(r"\saria-label=(\"[^\"]*\"|'[^']*')", root.group(0)) if placed else None
+    return " ".join(html.unescape(label.group(1)[1:-1]).split()) if label else None
+
+
+def claim_findings(mark: dict, path: Path, marks: list) -> list:
+    """Does a placed figure still stand under the claim it was drawn for? The files go by number, so an edit of the text can part
+    them. Another mark's sentence is proof of that. A sentence that no mark has may be this mark's own before it was
+    reworded, so it is asked about only when most of its words are gone."""
+    was = placed_claim(path)
+    if was is None or was == mark["claim"]:
+        return []
+    home = next((m["id"] for m in marks if m["claim"] == was), None)
+    if home:
+        return [("PROBLEM", mark["id"], "another-marks-drawing", f'{path.name} was placed for "{was}", the mark of {home} now: rename '
+                 "the files so that each has the number of its mark. Was it drawn anew for this one? Then take the aria-label out of its root")]
+    old, new = (set().union(*tokens(s)) for s in (was, mark["claim"]))
+    if 2 * len(old & new) < min(len(old), len(new)):
+        return [("WARN", mark["id"], "mark-rewritten", f'{path.name} was placed for "{was}": does it show what the mark says now? If not, draw it anew')]
+    return []
+
+
 def source_check(a):
     """(marks, findings, figures that parsed as [(id, svg text, width)]) for a text."""
     text = a.text.read_text()
@@ -626,7 +652,7 @@ def source_check(a):
             block = blocks.get(m["id"])
             if block is None:
                 found.append(("PROBLEM", m["id"], "brief-block-missing", "the brief has no block for it: run `brief` again"))
-        mine = source_findings(m, path, text_tokens, block)
+        mine = claim_findings(m, path, marks) + source_findings(m, path, text_tokens, block)
         found += mine
         if path.exists() and not any(k in ("not-xml",) for _, _, k, _ in mine):
             box = view_box(ET.fromstring(finish(path.read_text(), m)))      # as it was checked: without its maker's own title
@@ -636,7 +662,9 @@ def source_check(a):
         for extra in sorted(a.figures.glob("fig-*.svg")):
             n = re.fullmatch(r"fig-(\d+)", extra.stem)
             if n and int(n.group(1)) > len(marks):
-                found.append(("PROBLEM", "", "extra-file", f"{extra.name} has no mark in the text: remove the file or restore the mark"))
+                home = next((m["id"] for m in marks if m["claim"] == placed_claim(extra) != placed_claim(a.figures / f"{m['id']}.svg")), None)
+                found.append(("PROBLEM", "", "extra-file", f"{extra.name} " + (f"was placed for the claim of {home}: rename it to {home}.svg" if home
+                              else "has no mark in the text: remove the file or restore the mark")))
     return marks, found, drawn
 
 
