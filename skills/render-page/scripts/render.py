@@ -306,8 +306,10 @@ class Page:
 
     @staticmethod
     def list_end(lines: list, i: int) -> int:
-        """The index after the last line of the list that starts at i."""
-        indent = len(ITEM.match(lines[i]).group(1))
+        """The index after the last line of the list that starts at i. Bullets after numbers, or numbers after bullets, are another list."""
+        first = ITEM.match(lines[i])
+        indent = len(first.group(1))
+        item = lambda l: (m := ITEM.match(l)) and len(m.group(1)) == indent and m.group(2)[0].isdigit() == first.group(2)[0].isdigit()
         j = i + 1
         while j < len(lines):
             line = lines[j]
@@ -315,13 +317,12 @@ class Page:
                 k = j + 1
                 while k < len(lines) and not lines[k].strip():
                     k += 1
-                if k < len(lines) and (len(lines[k]) - len(lines[k].lstrip()) > indent
-                                       or (ITEM.match(lines[k]) and len(ITEM.match(lines[k]).group(1)) == indent)):
+                if k < len(lines) and (len(lines[k]) - len(lines[k].lstrip()) > indent or item(lines[k])):
                     j = k
                     continue
                 break
             lead = len(line) - len(line.lstrip())
-            if lead < indent or (lead == indent and not ITEM.match(line)):
+            if lead < indent or (lead == indent and not item(line)):
                 break
             j += 1
         return j
