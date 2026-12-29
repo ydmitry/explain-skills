@@ -14,7 +14,7 @@ a last line that starts with `FIX` (exit 1). It writes over a page of its own an
 """
 import argparse
 import base64
-import html
+import html.entities
 import re
 import sys
 from pathlib import Path
@@ -65,7 +65,7 @@ class Page:
     def inline(self, s: str, line: int) -> str:
         out, at = [], 0
         for m in INLINE.finditer(s):
-            out.append(html.escape(s[at:m.start()], quote=False))
+            out.append(html.escape(characters(s[at:m.start()]), quote=False))
             at = m.end()
             if m.group("code"):
                 out.append(f"<code>{html.escape(m.group('ctext').strip() or m.group('ctext'), quote=False)}</code>")
@@ -77,7 +77,7 @@ class Page:
                     self.error(line, f"a link that is a script or data and no address ({address(url)[:40]}): link to a page or a file, or put it in backticks to show it")
                 out.append(f'<a href="{html.escape(url)}">{self.inline(m.group("ltext"), line)}</a>')
             elif m.group("auto"):
-                url = m.group("aurl")
+                url = characters(m.group("aurl"))
                 out.append(f'<a class="url" href="{html.escape(url)}">{html.escape(url.removeprefix("mailto:"), quote=False)}</a>')
             elif m.group("note"):
                 self.error(line, f"a footnote ({m.group('note')}): say it in the text, a page has no footnotes")
@@ -93,7 +93,7 @@ class Page:
                 out.append(html.escape(m.group("echar"), quote=False))
             elif m.group("br"):
                 out.append("<br>\n")
-        out.append(html.escape(s[at:], quote=False))
+        out.append(html.escape(characters(s[at:]), quote=False))
         return "".join(out)
 
     def prose(self, s: str, line: int) -> str:
@@ -427,6 +427,7 @@ def own_look(root: str) -> str:
 
 
 def plain(md: str) -> str:
+    md = characters(md)
     md = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", md)
     md = re.sub(r"`+([^`]*)`+", r"\1", md)
     md = re.sub(r"(\*\*|__)(.+?)\1", r"\2", md)
@@ -492,6 +493,16 @@ def link_row(md: str) -> bool:
     if n < ROW_LINKS:
         return False
     return len(inside) >= ROW_SHARE * len(re.findall(r"[^\W_]+", plain(md)))
+
+
+def characters(md: str, shown=str) -> str:
+    """The text with each `&nbsp;`, `&lt;` or `&#169;` as the character it stands for, as GitHub shows it. In code, after a backslash,
+    without its semicolon or with a name that HTML does not know it is only letters. `shown` may put something else for the character."""
+    def one(m):
+        if not m[3] or not (m[3][0] == "#" or m[3] in html.entities.html5):
+            return m[0]
+        return m[0][1:] if m[2] else shown(html.unescape(m[0]))
+    return re.sub(r"(?s)(`+).+?\1|(\\?)&(#\d{1,7};|#[xX][\da-fA-F]{1,6};|\w+;)", one, md)
 
 
 def first_sentence_end(s: str):

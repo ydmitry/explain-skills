@@ -212,6 +212,25 @@ class Render(Folder):
         self.assertEqual(code, 0, out)
         self.assertIn("a &lt; b and b &gt; c", html)
 
+    def test_a_character_written_by_its_name_is_shown_as_that_character(self):
+        code, out, html = self.render("# Q&amp;A\n\n## 5&nbsp;km\n\nA &lt;b&gt; tag, &copy; &#169; &#xA9; caf&eacute; C&num;, <https://example.com/?a=1&amp;b=2>.\n\n"
+                                      "Kept: `&lt;`, \\&lt;, R&D, &copy 2026, &nosuch;.\n\n```\n&lt;\n```\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn("<title>Q&amp;A</title>", html)
+        self.assertIn('<h2 id="5-km">5\u00a0km</h2>', html)
+        self.assertIn("<p>A &lt;b&gt; tag, \u00a9 \u00a9 \u00a9 caf\u00e9 C#, "
+                      '<a class="url" href="https://example.com/?a=1&amp;b=2">https://example.com/?a=1&amp;b=2</a>.</p>', html)
+        self.assertIn("<p>Kept: <code>&amp;lt;</code>, &amp;lt;, R&amp;D, &amp;copy 2026, &amp;nosuch;.</p>", html)
+        self.assertRegex(html, r"<pre>.*&amp;lt;.*</pre>")
+        code, out = run(C, self.page, self.text, "--no-measure")
+        self.assertEqual(code, 0, out)
+
+    def test_the_check_reads_such_a_character_as_the_page_does(self):
+        for text in ("Code `a &lt;\nb &gt;` runs on, &lt; not.", "1&#46; is no list", "&#91;a&#93;(b) is no link", "> `a &lt;\n> b`", "| ` | &lt; |\n|---|---|\n| ` | b |"):
+            self.assertEqual(self.render(f"# T\n\n{text}\n")[0], 0)
+            code, out = run(C, self.page, self.text, "--no-measure")
+            self.assertEqual(code, 0, (text, out))
+
     def test_a_picture_from_the_web_is_refused_and_a_local_one_is_carried_in_the_page(self):
         code, out, html = self.render("# T\n\n![a chart](https://example.com/c.png)\n")
         self.assertEqual(code, 1)
