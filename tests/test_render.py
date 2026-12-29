@@ -294,6 +294,14 @@ class PageCheck(Folder):
         code, out = self.check()
         self.assertIn("PROBLEM not-the-render", out)
 
+    def test_a_figure_with_shapes_closed_by_an_end_tag_passes(self):
+        for shape in ("rect", "circle", "path", "image"):
+            closed = FIG.replace("</svg>", f'  <g><{shape} x="24" y="96" width="42" height="9"><title>new</title></{shape}></g>\n  <text x="24" y="112">after</text>\n</svg>')
+            (self.figs / "fig-1.svg").write_text(closed)
+            self.render()
+            code, out = self.check()
+            self.assertEqual(code, 0, f"{shape}: {out}")
+
     def test_words_in_the_bar_are_not_counted_as_text(self):
         self.render()
         code, out = self.check()
