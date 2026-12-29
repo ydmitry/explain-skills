@@ -25,7 +25,7 @@ sys.path.insert(0, str(HERE))
 import codeblock  # noqa: E402
 
 MARK = re.compile(r"Figure:\s+(\S.*?)\s*$")
-IMAGE = re.compile(r"!\[(.*)\]\(\s*<?([^()<>]+?)>?\s*\)\s*$")
+IMAGE = re.compile(r"!\[(.*)\]\(\s*<?((?<=<)[^<>]+|[^()<>]+?)>?\s*\)\s*$")     # between < and > a path may hold brackets
 ITEM = re.compile(r"(\s*)([-*+]|\d+[.)])\s+(.*)$")
 FENCE = re.compile(r"\s*(```+|~~~+)\s*([\w+-]*)([^`]*)$")
 ROW_RULE = re.compile(r"\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$")

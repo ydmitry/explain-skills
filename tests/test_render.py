@@ -158,6 +158,21 @@ class Render(Folder):
         self.assertNotIn("@import", html)
         self.assertNotRegex(html, r"url\(\s*[\"']?https?:")
 
+    def test_a_picture_and_a_figure_whose_path_holds_brackets(self):
+        """`place` writes such a path between < and >, as Markdown asks."""
+        (self.root / "dot (1).png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        (self.root / "figures" / "text").rename(self.root / "figures" / "text (2)")
+        self.text = self.text.rename(self.root / "text (2).md")
+        self.page = self.root / "text (2).html"
+        self.text.write_text(TEXT + "\n![a dot](<dot (1).png>)\n")
+        self.assertEqual(run(F, "place", self.text)[0], 0)
+        self.assertIn("(<figures/text (2)/fig-1.svg>)", self.text.read_text())
+        code, out, html = self.render()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(re.findall('<img alt="([^"]*)"', html), ["a dot"])
+        code, out = run(C, self.page, self.text, "--no-measure")
+        self.assertEqual(code, 0, out)
+
     def test_what_it_prints(self):
         code, out, html = self.render()
         self.assertIn(str(self.page), out)
