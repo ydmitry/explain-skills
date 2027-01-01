@@ -172,7 +172,7 @@ class Page:
                 i += 1
                 continue
             j = i + 1
-            while j < n and lines[j].strip() and not self.starts_block(lines[j]):
+            while j < n and lines[j].strip() and not self.starts_block(lines[j]) and not self.starts_table(lines, j):
                 j += 1
             if j < n and re.match(r"\s*(=+|-+)\s*$", lines[j]):
                 self.error(base + j, "a line of = or - right under text: put a blank line above a rule, write a heading with #")
@@ -273,6 +273,12 @@ class Page:
         return bool(FENCE.match(line) or re.match(r"#{1,6}\s", line) or line.startswith(">") or ITEM.match(line)
                     or MARK.match(line) or re.match(r"\s{0,3}([-*_])(\s*\1){2,}\s*$", line))
 
+    @staticmethod
+    def starts_table(lines: list, i: int) -> bool:
+        """True when the head of a table is at i, right under text. The rule below it has as many cells: a sentence that holds a | is no head."""
+        rule = lines[i + 1] if i + 1 < len(lines) else ""
+        return "|" in lines[i] and "|" in rule and bool(ROW_RULE.match(rule)) and len(cells(lines[i])) == len(cells(rule))
+
     def heading(self, level: int, raw: str, line: int) -> str:
         body = self.inline(raw, line)
         words = re.sub(r"<[^>]+>", "", body)
@@ -288,12 +294,6 @@ class Page:
         return f'<h{level} id="{slug}">{body}</h{level}>'
 
     def table(self, rows: list, line: int) -> str:
-        def cells(row):
-            row = row.strip()
-            row = row[1:] if row.startswith("|") else row
-            row = row[:-1] if row.endswith("|") and not row.endswith("\\|") else row
-            return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", row)]
-
         align = [(" style=\"text-align:right\"" if c.endswith(":") and not c.startswith(":") else
                   " style=\"text-align:center\"" if c.endswith(":") and c.startswith(":") else "") for c in cells(rows[1])]
         pad = lambda k: align[k] if k < len(align) else ""
@@ -396,6 +396,13 @@ class Page:
             return ""
         data = base64.b64encode(path.read_bytes()).decode()
         return f'<p><img alt="{html.escape(plain(alt))}" src="data:{kind};base64,{data}"></p>'
+
+
+def cells(row: str) -> list:
+    row = row.strip()
+    row = row[1:] if row.startswith("|") else row
+    row = row[:-1] if row.endswith("|") and not row.endswith("\\|") else row
+    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", row)]
 
 
 def pairs(blocks: list) -> list:
