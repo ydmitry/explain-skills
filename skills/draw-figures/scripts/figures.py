@@ -188,16 +188,22 @@ def finish(svg: str, mark: dict) -> str:
     tag = f'<svg{space} id="{fid}"{" data-own=" + chr(34) * 2 if free else ""} role="img" aria-label="{label}"' + tag[4:]
     rest = re.sub(r"\s*<(title|desc)\b[^>]*>.*?</\1>", "", rest, flags=re.S)
     old = {i for i in re.findall(r"\sid=[\"']([^\"']+)[\"']", rest) if not i.startswith(fid + "-")}
-    name = lambda i: f"{fid}-{i}" if i in old else i
+    was = re.search(r"\sid=[\"']([^\"']+)", root.group(0))
+    name = lambda i: f"{fid}-{i}" if i in old else fid if was and i == was[1] else i
     rest = re.sub(r"(\sid=)([\"'])([^\"']+)\2", lambda m: f"{m[1]}{m[2]}{name(m[3])}{m[2]}", rest)
     rest = re.sub(r"(url\(\s*[\"']?#)([^)\"'\s]+)", lambda m: m[1] + name(m[2]), rest)
     rest = re.sub(r"(href=[\"']#)([^\"']+)", lambda m: m[1] + name(m[2]), rest)
 
+    # What names the root at the start of a selector: this number, an earlier one, svg or :root. One name takes its place, since
+    # "#fig-2 #fig-1 .box" and "#fig-2 svg" match nothing. With an svg inside the figure, svg may mean that one: it stays.
+    top = rf"(?:\s*(?:{'' if '<svg' in rest else 'svg|'}:root|#fig-\d+)(?![\w-]))+"
+
     def scope(m):
         def rule(k):
-            own = [re.sub(r"#([\w-]+)", lambda i: "#" + name(i[1]), one.strip()) for one in k[1].split(",")]
-            own = [one if re.match(rf"#{fid}(?![\w-])", one) else f"#{fid} {one}" for one in own if one]
-            return re.match(r"\s*", k[1])[0] + ", ".join(own) + " {" + k[2] + "}"
+            lead = re.match(r"(?:\s|/\*.*?\*/)*", k[1], re.S)[0]
+            own = [re.sub(r"#([\w-]+)", lambda i: "#" + name(i[1]), one.strip()) for one in k[1][len(lead):].split(",")]
+            own = [f"#{fid}" + (one[len(at[0]):] if (at := re.match(top, one)) else " " + one) for one in own if one]
+            return lead + ", ".join(own) + " {" + k[2] + "}"
         return m[1] + (m[2] if "@" in m[2] else re.sub(r"([^{}]+)\{([^{}]*)\}", rule, m[2])) + m[3]
     rest = re.sub(r"(<style\b[^>]*>)(.*?)(</style>)", scope, rest, flags=re.S)
     box = re.search(r"viewBox=[\"']\s*([-\d.]+)[\s,]+([-\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)", tag)
