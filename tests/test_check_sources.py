@@ -97,6 +97,12 @@ class Brief(Case):
         self.assertEqual(code, 0, out)
         self.assertIn("STALE s01", out)
 
+    def test_a_row_whose_number_has_grown_in_its_source_is_stale(self):
+        (self.work / "notes.md").write_text("MAX_RETRIES = 50\n")
+        code, out = self.sh("brief", "text.md", "--sources", self.folder(quote="MAX_RETRIES = 5"), "--out", self.work / "brief.md")
+        self.assertEqual(code, 0, out)
+        self.assertIn("STALE s01", out)
+
     def test_inline_puts_the_text_and_the_sources_in_the_brief(self):
         code, out = self.sh("brief", "text.md", "--source", "notes.md", "--out", self.work / "brief.md", "--inline")
         self.assertEqual(code, 0, out)
@@ -339,6 +345,32 @@ class Shown(Case):
     def test_a_quote_cut_with_dots_is_found_when_each_piece_is(self):
         code, out = self.shown('"The 504 errors cluster ... about 770 each" is what they saw.\n')
         self.assertEqual(code, 0, out)
+
+    def test_a_quote_cut_out_of_a_longer_number_or_word_is_refused(self):
+        (self.work / "notes.md").write_text("Retries are capped at 50 a day. 15 of the 212 runs failed.\n"
+                                            "The nightly job is unreliable on the staging machine. A call takes about 1.5 s. NO_CACHE is set to 1.\n")
+        for wrong in ("Retries are capped at 5", "5 of the 212 runs failed", "reliable on the staging machine", "A call takes about 1", "CACHE is set to 1",
+                      "Retries are capped at 5 ... on the staging machine"):
+            code, out = self.shown(f'They wrote "{wrong}".\n')
+            self.assertEqual(code, 1, out)
+            self.assertIn("FIX: 1 problem. Checked: 1 quote, 0 found in the sources.", out)
+        code, out = self.shown('They wrote "50 a day. 15 of the 212 runs" and "A call takes about 1.5".\n')
+        self.assertEqual(code, 0, out)
+
+    def test_two_parts_of_a_page_run_together_are_two_words(self):
+        (self.work / "notes.md").write_text("ImportantPublishing container ports is insecure.\n")
+        code, out = self.shown('Docker says "Publishing container ports is insecure".\n')
+        self.assertEqual(code, 0, out)
+
+    def test_a_script_without_spaces_emphasis_and_an_escape_make_no_longer_word(self):
+        (self.work / "notes.md").write_text('请把 retry 的 上限 设为 50次。 _Capped at 5 a day_ since then. 제한 시간 은 약 600초입니다.\n'
+                                            '{"text": "It failed.\\nthe replay showed the lock. \\u201cwe saw it twice today\\u201d"}\n')
+        code, out = self.shown('"把 retry 的 上限 设为 50", "Capped at 5 a day", "제한 시간 은 약 600초", "the replay showed the lock" '
+                               'and "we saw it twice today".\n')
+        self.assertEqual(code, 0, out)
+        self.assertIn("Checked: 5 quotes, 5 found in the sources.", out)
+        code, out = self.shown('"把 retry 的 上限 设为 5"\n')
+        self.assertEqual(code, 1, out)
 
     def test_a_capital_first_letter_and_a_last_full_stop_do_not_matter(self):
         code, out = self.shown('- "The lock is held for about 9 s."\n')
