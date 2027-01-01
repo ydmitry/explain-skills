@@ -248,6 +248,23 @@ class Render(Folder):
         self.assertNotIn("name: x", html)
         self.assertIn("<p>One line and its second half.</p>", html)
 
+    def test_a_table_right_under_a_line_of_text_is_a_table(self):
+        rows = "| Run | Passed |\n|---|---|\n| 1 | all |\n"
+        code, out, html = self.render(f"# T\n\n**Results:**\n{rows}\n- In a list:\n  {rows.replace(chr(10), chr(10) + '  ')}\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn('<p><strong>Results:</strong></p>\n<div class="scroll"><table>\n<thead><tr>\n<th>Run</th>\n<th>Passed</th>', html)
+        self.assertIn('<p>In a list:</p>\n<div class="scroll"><table>', html)
+        self.assertEqual(html.count("<td>all</td>"), 2)
+        code, out = run(C, self.page, self.text, "--no-measure")
+        self.assertEqual(code, 0, out)
+
+    def test_a_sentence_that_holds_a_pipe_stays_a_sentence(self):
+        code, out, html = self.render("# T\n\nIt reads\na | b as a choice\nof two.\n\nOne row,\n| a | b |\n|---|\n")
+        self.assertNotIn("<table>", html)
+        self.assertIn("<p>It reads a | b as a choice of two.</p>", html)
+        code, out, html = self.render("# T\n\nIt reads\na | b\n---\n")
+        self.assertIn("ERROR line 5: a line of = or - right under text", out)
+
     def test_two_headings_with_the_same_words_get_two_ids(self):
         code, out, html = self.render("# T\n\n## Limits\n\na\n\n## Limits\n\nb\n")
         self.assertIn('id="limits"', html)
