@@ -36,7 +36,7 @@ The same command lists each picture of the text that is not a picture saved in t
 2. **Dispatch a fresh subagent on your tool's small, fast model,** when the tool lets you choose one (in Claude Code, `model: "haiku"`), with this prompt and nothing from the chat: `You check a text against its sources. You are the reader; dispatch no one. Read <the brief's path> and do exactly what it says. Write the blocks it asks for, and nothing else, to <the reply's path>. Then reply with that path only.` The reply's path is a new file beside the text or in the sources folder (`check-reply-1.md`).
    The small model is enough for this read. On 14 errors planted one at a time in two texts, Haiku reported all 14 in each of two rounds, as Sonnet did, raised no contradiction on the clean texts, and cost about a seventh as much.
 3. **The reader saves its reply whole; do not copy it yourself.** Copying means typing the reply out again, which took up to a minute a reply in measured runs. Only when the file is missing, save the subagent's reply to it.
-4. **Look the reader's words up:** `python3 ${CLAUDE_SKILL_DIR}/scripts/check_sources.py quotes REPLY TEXT --sources FOLDER --source FILE`. A `contradicted` block counts only when its copied words are really in the text and in a source. It prints one line for each block and exits 0 when none counts.
+4. **Look the reader's words up:** `python3 ${CLAUDE_SKILL_DIR}/scripts/check_sources.py quotes REPLY TEXT --sources FOLDER --source FILE`. A `contradicted` block counts only when its copied words are really in the text and in a source. It prints one line for each block and exits 0 when none counts, 2 when the reply cannot be read and the reader has to be asked again.
 
 ## What blocks, and the fix
 

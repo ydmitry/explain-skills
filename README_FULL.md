@@ -90,7 +90,7 @@ It ships `scripts/check_sources.py`:
 
 - `brief` writes the reader's instructions: where the text and the sources are, the kept rows, and the numbers and dates of the text that stand in no source.
 - `shown` looks up every quote the text shows its reader, in quotation marks or a quoted block, and lists the ones no source holds letter for letter. It needs no reader. It also lists a picture in the text that was not saved as a source.
-- `quotes` looks the reader's copied words up. A contradiction counts only when its words are really in the text and in a source, and the command exits 0 when none counts.
+- `quotes` looks the reader's copied words up. A contradiction counts only when its words are really in the text and in a source, and the command exits 0 when none counts, 2 when one that the reply names could not be read.
 
 A counted contradiction blocks. A statement with no source does not: the writer adds the source, marks the statement as a reading, or cuts it.
 
