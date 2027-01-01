@@ -16,6 +16,8 @@ problems otherwise, then says how many warnings there are and what was checked. 
   number-not-in-text      (with TEXT) a number on a slide that the text does not hold
   word-not-in-text        (with TEXT) a word on a slide that the text does not hold. Small words that carry
                           no fact (the, is, they, of, and) are not looked up; no, not, all and every are
+  WARN title-slide        (with TEXT) a word or a number under the deck's title that the text does not hold. A
+                          speaker, a date or an audience is seldom in the text, so this is no problem
   WARN label-title        a title of one or two words names a topic and states no claim
   WARN long-list          a slide lists more than 5 items
   WARN many-key-slides    more than 5 slides are marked as key
@@ -73,7 +75,7 @@ def tokens(s: str):
 
 
 def read_slides(text: str):
-    """(the title or None, the slides). A slide: n, line, title, body (its lines), items, takeaways, figures,
+    """(the title slide or None, the slides). A slide: n, line, title, body (its lines), items, takeaways, figures,
     notes, key, said (every line a reader or the speaker meets, code left out)."""
     lines = text.split("\n")
     if lines and lines[0].strip() == "---":
@@ -88,11 +90,10 @@ def read_slides(text: str):
             continue
         head = re.match(r"(#{1,2})\s+(.*?)(?:\s+#+)?\s*$", line)
         if head and len(head.group(1)) == 1 and title is None and cur is None:
-            title = plain(head.group(2))
+            title = cur = new_slide(0, i + 1, plain(head.group(2)))
             continue
         if head and len(head.group(1)) == 2:
-            cur = {"n": len(slides) + 1, "line": i + 1, "title": plain(head.group(2)), "body": [], "items": 0,
-                   "takeaways": [], "figures": [], "notes": [], "key": False, "said": [plain(head.group(2))]}
+            cur = new_slide(len(slides) + 1, i + 1, plain(head.group(2)))
             slides.append(cur)
             continue
         if cur is None or not line.strip():
@@ -112,6 +113,11 @@ def read_slides(text: str):
         cur["body"].append(plain(line[item.end():] if item else line))
         cur["said"].append(cur["body"][-1])
     return title, slides
+
+
+def new_slide(n: int, line: int, title: str) -> dict:
+    return {"n": n, "line": line, "title": title, "body": [], "items": 0,
+            "takeaways": [], "figures": [], "notes": [], "key": False, "said": [title]}
 
 
 def count(s: str) -> int:
@@ -202,9 +208,14 @@ def main(argv=None) -> int:
             for w in sorted(words - source[0] - SMALL):
                 problems.append(f"{at} word-not-in-text {w}: say it in the words of the text")
     if source and title:
-        words, numbers = tokens(title)
+        words, numbers = tokens(title["title"])
         problems += [f"title word-not-in-text {w}: say it in the words of the text" for w in sorted(words - source[0] - SMALL)]
         problems += [f"title number-not-in-text {n}" for n in sorted(numbers - source[1])]
+        under = tokens(" ".join(title["said"][1:]))
+        new = sorted(under[0] - source[0] - SMALL) + sorted(under[1] - source[1])
+        if new:
+            warnings.append(f"title-slide {', '.join(new)}: the text does not hold {'it' if len(new) == 1 else 'them'}. A speaker, a date or an "
+                            "audience may stay; say a fact in the words of the text")
     keys = sum(s["key"] for s in slides)
     if keys > MAX_KEYS:
         warnings.append(f"many-key-slides {keys} slides are marked `Key: yes`; about four is enough for a chat, {MAX_KEYS} at most")
