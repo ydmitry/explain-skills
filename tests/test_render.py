@@ -435,6 +435,23 @@ class PageCheck(Folder):
         self.assertIn("PROBLEM not-the-render", out)
         self.assertIn("PROBLEM words-differ", out)
 
+    def test_a_text_that_shows_an_import_or_an_address_asks_for_nothing(self):
+        claim = "The rule `@import url(https://example.com/a.css)` goes."
+        (self.figs / "fig-1.svg").write_text(FIG.replace(CLAIM, claim.replace("`", "")).replace("all 8 pass", "@import is gone"))
+        self.render(f'# No more @import\n\nStart with `@import "tailwindcss";`, not with `url(https://example.com/a.woff2)`.\n\n'
+                    f"Figure: {claim}\n\n```css\n@import url('//example.com/b.css');\n```\n")
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+
+    def test_a_page_that_asks_the_web_for_a_file_is_a_problem(self):
+        page = self.render()[2]
+        for asks in ("<style>@import '//example.com/a.css';</style>", "<style>p { background: url( 'https://example.com/a.png'); }</style>",
+                     "<p style='background:url(\"https://example.com/a.png\")'></p>", '<svg><rect fill="url(//example.com/a.svg#p)"/></svg>',
+                     '<svg><image href="https://example.com/a.png"/></svg>', '<img src="//example.com/a.png">'):
+            self.page.write_text(page.replace("<main>", "<main>" + asks))
+            code, out = self.check()
+            self.assertEqual(out.count("PROBLEM network"), 1, f"{asks}\n{out}")
+
     def test_a_text_changed_after_the_render_is_a_problem(self):
         self.render()
         self.text.write_text(TEXT.replace("One run", "Two runs"))
