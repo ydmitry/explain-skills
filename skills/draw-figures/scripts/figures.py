@@ -169,15 +169,23 @@ def brief(a) -> int:
 # ---- a figure that types its own colours ------------------------------------------------------------------
 
 def is_free(svg: str) -> bool:
-    """Its maker chose the colours. A figure that reads the tokens of tokens.css follows a dark screen by itself."""
-    return "var(--" not in TOKENS.sub("", svg)
+    """Its maker chose the colours: it types each one, or reads names that it gives a colour itself. A figure that reads the
+    tokens of tokens.css follows a dark screen by itself."""
+    svg = TOKENS.sub("", svg)
+    return set(re.findall(r"var\(\s*(--[\w-]+)", svg)) <= set(re.findall(r"(--[\w-]+)\s*:", svg))
+
+
+def names_on_root(svg: str, fid: str) -> str:
+    """A rule on svg or :root that names colours, put on the figure's own id: under that id nothing else is called svg or :root,
+    so the names would be lost and the shapes black."""
+    return re.sub(r"((?:^|[{}>,\[/])\s*)(?:svg|:root|svg:root)(?=\s*(?:,[^{}]*)?\{[^{}]*--[\w-]+\s*:)", rf"\g<1>#{fid}", svg)
 
 
 def finish(svg: str, mark: dict) -> str:
     """A figure as it was drawn, with what a text and a page need: the mark's sentence as its label, and ids and style
     rules that no other figure shares. One that types its own colours also gets a light ground, so that they read on
     a dark screen too. Finishing it twice changes nothing."""
-    free, svg = is_free(svg), TOKENS.sub("", svg)
+    free, svg = is_free(svg), names_on_root(TOKENS.sub("", svg), mark["id"])
     root = ROOT.search(svg)
     if not root:
         return svg
