@@ -106,13 +106,27 @@ class Seen(HTMLParser):
             self.code += data       # joined first: a colour may start in the middle of what counts as one word
 
 
+# code is matched first and a sign after a backslash next, so that a link shown in code stays as it is written
+LINK = re.compile(r"(`+).+?\1|\\[^\w\s]|!?\[(?P<said>(?:[^\[\]]|\[[^\]]*\])+)\]\(\s*<?(?:[^\s()>]|\([^\s()>]*\))+>?(?:\s+\"[^\"]*\")?\s*\)|<mailto:(?P<mail>[^>\s]+)>")
+
+
+def prose_words(lines: list) -> list:
+    """The words of a paragraph's lines, read as one line: code or a link may run over a line end. Of a link only its text is on the page."""
+    return words(LINK.sub(lambda m: m["said"] or m["mail"] or m[0], " ".join(lines)))
+
+
 def text_words(text: str, title=None) -> list:
     """The words of a Markdown text as a reader of the rendered page meets them."""
     lines, _ = render.strip_front(text)
     out, fence = [], ""             # fence: the marks that opened a code block; as many or more close it
+    para = []                       # the lines read so far of the paragraph, item or heading at hand
     if title:
         out += words(title)
     for i, line in enumerate(lines):
+        bare = line.lstrip("> ")
+        if not bare or bare[0] == "|" or render.Page.starts_block(bare):
+            out += prose_words(para)
+            para = []
         run = re.match(r"\s*(```+|~~~+)([^`]*)$", line)
         if run and not fence:
             fence = run.group(1)
@@ -134,10 +148,8 @@ def text_words(text: str, title=None) -> list:
         line = re.sub(r"^(?:>\s?)+", "", line)
         line = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", line)
         line = re.sub(r"^#{1,6}\s+", "", line)
-        line = re.sub(r"!?\[((?:[^\[\]]|\[[^\]]*\])*)\]\(\s*<?(?:[^\s()>]|\([^\s()>]*\))+>?(?:\s+\"[^\"]*\")?\s*\)", r"\1", line)
-        line = re.sub(r"<mailto:([^>\s]+)>", r"\1", line)
-        out += words(line)
-    return out
+        para.append(line.strip())
+    return out + prose_words(para)
 
 
 def first_difference(page: list, text: list) -> str:

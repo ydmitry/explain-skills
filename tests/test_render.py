@@ -471,6 +471,26 @@ class PageCheck(Folder):
         code, out = self.check()
         self.assertIn("PROBLEM words-differ", out)
 
+    def test_a_link_shown_as_code_and_one_over_a_line_end_pass(self):
+        for text in ("Write `[the docs](https://example.com/a)`, then [open it](https://example.com/b).",
+                     "Read [the docs of\nthe guard](https://example.com/a) first.",
+                     "> Read [the docs of\n> the guard](https://example.com/a) first.",
+                     "- One ` is a mark.\n- Read [the docs of\n  the `guard`](https://example.com/a) first, not `[it\n  self](https://example.com/b)`.",
+                     "Write `<mailto:a@example.com>`, not <mailto:b@example.com>.",
+                     "It prints \\[the docs\\](https://example.com/a) and [](https://example.com/b) as they are."):
+            self.render(f"# T\n\n{text}\n")
+            code, out = self.check()
+            self.assertEqual(code, 0, f"{text}\n{out}")
+
+    def test_an_address_the_page_should_not_print_is_a_problem(self):
+        self.render("# T\n\nRead [the docs of\nthe guard](https://example.com/a), not `[x](https://example.com/b)`.\n")
+        for old, new in (("the guard</a>", "the guard</a>(https://example.com/a)"), ("[x](https://example.com/b)", "x")):
+            page = self.page.read_text()
+            self.assertIn(old, page)
+            self.page.write_text(page.replace(old, new))
+            self.assertIn("PROBLEM words-differ", self.check()[1])
+            self.page.write_text(page)
+
     def test_a_link_with_parentheses_in_its_address_passes(self):
         self.render("# T\n\nSee [the docs (v2)](https://example.com/a_(b)) and (this) too.\n")
         code, out = self.check()
