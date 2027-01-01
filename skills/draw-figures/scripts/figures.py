@@ -50,6 +50,8 @@ COLOUR_PROPS = ("fill", "stroke", "color", "stop-color", "flood-color", "backgro
 NO_COLOUR = {"none", "currentcolor", "transparent", "inherit", "initial", "unset", "context-fill", "context-stroke"}
 MIX_WORDS = {"in", "srgb", "srgb-linear", "display-p3", "a98-rgb", "prophoto-rgb", "rec2020", "lab", "oklab", "xyz", "xyz-d50",
              "xyz-d65", "hsl", "hwb", "lch", "oklch", "shorter", "longer", "increasing", "decreasing", "hue", "important"}
+SPELLED = ("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen "
+           "nineteen twenty").split()
 FIELDS = ("claim", "shape", "data", "constraints")
 TIERS = {"error": "PROBLEM", "warn": "WARN", "advisory": "NOTE"}
 
@@ -223,17 +225,18 @@ def finish(svg: str, mark: dict) -> str:
     return head + tag + rest
 
 
-def order_or_axis(labels: list) -> set:
-    """The numbers that state no fact: of a step ("2.", "4", "2nd run"), and of the ticks of an axis, three or more
-    evenly spaced numbers in one row or one column. labels: (text, x, y) of each label."""
-    out, ticks = set(), {}
+def order_or_axis(labels: list, words=()) -> set:
+    """The numbers that state no fact: of a step ("2.", "2nd run", a bare 4 where 1, 2 and 3 stand too), and of the ticks of
+    an axis, three or more evenly spaced numbers in one row or one column, or a 0. labels: (text, x, y) of each label.
+    Any other bare number is a value, and states none only when `words`, those of the text, spell it out."""
+    out, ticks, bare = set(), {}, set()
     for text, x, y in labels:
         marks = {c for c in text if c.isdigit() and not c.isdecimal()}      # circled numbers and the like
         out |= marks | {str(int(unicodedata.numeric(c))) for c in marks}
         said = text.strip()
         step = re.match(r"(?:step\s+)?(\d{1,2})(?:$|[.):](?!\d)|(?:st|nd|rd|th)\b)", said, re.I)
         if step and int(step[1]) <= 20:
-            out.add(step[1])
+            (bare if said == step[1] else out).add(step[1])
         tick = re.fullmatch(r"(-?\d[\d,]*(?:\.\d+)?)\s*(?:%|[a-zA-Z]{1,3})?", said)
         if tick:
             for line in (("x", x), ("y", y)):
@@ -242,7 +245,8 @@ def order_or_axis(labels: list) -> set:
         v = sorted({float(n) for n in row})
         if len(v) > 2 and max(b - a for a, b in zip(v, v[1:])) - min(b - a for a, b in zip(v, v[1:])) < 1e-6 * max(map(abs, v)):
             out |= set(row)
-    return out
+    first = next(n for n in range(1, 99) if str(n) not in bare | out)       # the first that is missing: the steps end before it
+    return out | {n for n in bare if int(n) < first or SPELLED[int(n) - 1] in words}
 
 
 # ---- reading a figure's source ----------------------------------------------------------------------------
@@ -587,7 +591,7 @@ def source_findings(mark: dict, path: Path, text_tokens, block) -> list:
                 problem("unnamed-example", f'"{said}" is an example value: write the word "example" where the reader sees it')
             continue
         out.append(("NOTE", fid, "worked-out", f'"{said}" from {el.get("data-from")}: work it out once more'))
-    allowed_n = allowed_n | order_or_axis(labels)
+    allowed_n = allowed_n | order_or_axis(labels, allowed_w)
     said = sum(len(t.split()) for t, _, _ in labels)
     if free and said > MAX_WORDS:
         out.append(("WARN", fid, "too-full", f"{said} words; {MAX_WORDS} at most. Take out what the drawing already shows, a case that the "
