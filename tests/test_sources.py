@@ -190,6 +190,30 @@ class Snap(Case):
         self.assertEqual(code, 1)
         self.assertIn("pick another name", out)
 
+    def test_text_that_is_not_utf_8_is_saved_and_the_lost_characters_are_counted(self):
+        page = "Prix : 10 €\r\ncafé, thé\r\n".encode("cp1252")
+        for name, more in [("piped", []), ("text", ["--text", page]), ("origin", ["--text", "x", "--origin", "café".encode("latin-1")])]:
+            with self.subTest(name):
+                done = subprocess.run([sys.executable, str(SKILLS / S), "snap", str(self.folder), name, *more], input=page, capture_output=True)
+                self.assertEqual(done.returncode, 0, done.stderr.decode())
+                self.assertEqual("3 characters not readable as UTF-8" in done.stdout.decode(), name != "origin", done.stdout)
+        self.assertIn("Prix : 10 \ufffd\ncaf\ufffd, th\ufffd", (self.folder / "snapshots" / "piped.txt").read_text())
+        (self.work / "page.txt").write_bytes(page)
+        code, out = self.sh("snap", self.folder, "piped", "--file", "page.txt")
+        self.assertEqual(code, 0, out)
+        code, out = self.add("Prix : 10", "It costs 10.", source="snapshots/piped.txt")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("character", self.sh("snap", self.folder, "clean", "--text", "café")[1])
+
+    def test_a_file_that_already_lies_in_snapshots_gets_its_origin_and_keeps_its_bytes(self):
+        page = self.folder / "snapshots" / "page.txt"
+        page.parent.mkdir(parents=True)
+        page.write_bytes("café".encode("latin-1"))
+        code, out = self.sh("snap", self.folder, "page", "--file", page, "--origin", "https://example.com")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(page.read_bytes(), b"caf\xe9")
+        self.assertIn("https://example.com", (page.parent / "index.json").read_text())
+
     def test_empty_text_and_an_odd_name_are_refused(self):
         self.assertEqual(self.sh("snap", self.folder, "page", stdin="  \n")[0], 1)
         self.assertEqual(self.sh("snap", self.folder, "my page", "--text", "x")[0], 1)
@@ -256,6 +280,12 @@ class ListDropCheck(Case):
         self.assertEqual(code, 1)
         self.assertIn("900", out)
 
+    def test_a_byte_that_is_not_utf_8_in_an_argument_does_not_cost_the_rows(self):
+        self.add("MAX_RETRIES = 5", "It is retried 5 times, says the caf\udce9.")  # \udce9 reaches the script as the one byte E9
+        self.sh("drop", self.folder, "s01", "--why", "d\udce9j\udce0 vu")
+        self.assertEqual([r["id"] for r in self.rows()], ["s01", "s02", "s03"])
+        self.assertEqual((self.rows()[0]["dropped"], self.rows()[2]["says"]), ("d\ufffdj\ufffd vu", "It is retried 5 times, says the caf\ufffd."))
+
     def test_check_without_a_ledger_is_an_error(self):
         self.assertEqual(self.sh("check", self.work / "empty")[0], 1)
 
@@ -312,6 +342,15 @@ class Pictures(Case):
         code, out = self.snap(image=other)
         self.assertEqual(code, 1, out)
         self.assertIn("pick another name", out)
+
+    def test_a_picture_that_already_lies_in_snapshots_gets_its_origin(self):
+        there = self.folder / "snapshots" / "errors-1405.png"
+        there.parent.mkdir(parents=True)
+        there.write_bytes(self.shot.read_bytes())
+        code, out = self.snap(image=there)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(there.read_bytes(), self.shot.read_bytes())
+        self.assertIn("errors-1405.png", json.loads((there.parent / "index.json").read_text()))
 
     def test_list_shows_the_pictures(self):
         self.snap()
