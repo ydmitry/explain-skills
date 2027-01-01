@@ -35,7 +35,14 @@ import time
 from pathlib import Path
 
 MAX_QUOTE = 40  # words in one quote
-NUM = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*")
+# Thai, Lao, Burmese, Khmer, Japanese and Chinese put no space between two words: nothing shows where one ends.
+UNSPACED = r"\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3005-\u30ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9f\U00020000-\U0003ffff"
+KOREAN = r"\uac00-\ud7a3"
+LETTER = rf"[^\W_{UNSPACED}]"  # a letter of any other script, or a digit
+NUM = re.compile(rf"(?<![^\W{UNSPACED}{KOREAN}])(?<![.,])\d+(?:[.,]\d+)*")
+# A number that goes on after the cut \0: in digits, in Chinese numerals, or as in "600만", 600 times ten thousand.
+NUMERAL = r"[\d〇零一二两兩三四五六七八九十百千万萬亿億兆]"
+SPLIT_NUMBER = rf"\d[.,]\0\d|\d\0[.,]\d|{NUMERAL}\0{NUMERAL}|\d\0[십백천만억조]"
 
 
 def norm(s: str) -> str:
@@ -63,9 +70,11 @@ def flat(text: str):
 
 def cuts(s: str, at: int, end: int) -> bool:
     """True when s[at:end] starts or ends inside a longer word or number of s: "5" in "50", "80" in "8080",
-    "reliable" in "unreliable", "1" in "1.5"."""
-    return bool(re.search(r"(?:\w\w|\d[.,]\d)\Z", s[max(0, at - 2):at + 1])
-                or re.match(r"\w\w|\d[.,]\d", s[end - 1:end + 2]))
+    "reliable" in "unreliable", "1" in "1.5", "CACHE" in "NO_CACHE". The marks of "_never_" are no part of the word, and a
+    Korean word may be quoted without its ending: "600초" from "600초입니다"."""
+    def inside(i: int, after: str) -> bool:
+        return bool(re.search(rf"{LETTER}_*\0_*{after}|{SPLIT_NUMBER}", s[max(0, i - 9):i] + "\0" + s[i:i + 9]))
+    return inside(at, LETTER) or inside(end, rf"(?![{KOREAN}]){LETTER}")
 
 
 def find(quote: str, text: str) -> list:
