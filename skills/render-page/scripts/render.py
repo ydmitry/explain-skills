@@ -10,7 +10,7 @@ code (codeblock.py: a path above it, hints below it, diff, console, a pair), quo
 block, a picture from the web, a footnote, a link or a figure that could run a script, a mark with no figure file, a hint that fits no line of its code when others do. Then it writes no page.
 
 Prints the page's path and a line such as `Page written: 4 sections, 2 figures.`, or `ERROR line N: ...` lines and
-a last line that starts with `FIX` (exit 1).
+a last line that starts with `FIX` (exit 1). It writes over a page of its own and over no other file.
 """
 import argparse
 import base64
@@ -608,6 +608,15 @@ def render(text_path: Path, figures: Path = None, title: str = None):
     return out, page
 
 
+def in_the_way(target: Path) -> str:
+    """Why the page cannot go to `target`, or "": a file with something in it is there, and neither this script nor present.py wrote it.
+    Their pages mark the bar with data-chrome, and have since the first version."""
+    there = target.read_bytes() if target.is_file() else b""
+    if not there.strip() or b" data-chrome" in there:
+        return ""
+    return f"{target} is there already and these skills did not write it: give the new page another name with -o. That file goes only when its owner says so"
+
+
 def plural(n: int, one: str, many: str = "") -> str:
     return f"{n:,} {one if n == 1 else many or one + 's'}"
 
@@ -629,6 +638,10 @@ def main(argv=None) -> int:
         print(f"FIX: {plural(len(page.errors), 'problem')}. No page was written.")
         return 1
     target = a.out or a.text.with_suffix(".html")
+    why = in_the_way(target)
+    if why:
+        print(f"ERROR {why}\nFIX: 1 problem. No page was written.")
+        return 1
     target.write_text(out)
     for line, what in page.warnings:
         print(f"WARN line {line}: {what}")

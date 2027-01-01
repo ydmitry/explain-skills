@@ -177,6 +177,16 @@ class Present(Folder):
         self.assertEqual(code, 1)
         self.assertIn("no `## ` slide", out)
 
+    def test_a_page_it_did_not_write_is_left_alone(self):
+        self.present()
+        self.assertEqual(self.present()[0], 0)                 # its own page is written over
+        (self.dir / "slides.html").write_text("<h1>Made by hand</h1>\n")
+        code, out = self.present()
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR slides.html is there already", out)
+        self.assertEqual(out.strip().split("\n")[-1], "FIX: 1 problem. No page was written.")
+        self.assertEqual(self.page(), "<h1>Made by hand</h1>\n")
+
     def test_png_with_a_slide_that_is_not_there_is_refused(self):
         code, out = self.present("--png", "2,9")
         self.assertEqual(code, 1)

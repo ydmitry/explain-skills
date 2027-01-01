@@ -15,7 +15,7 @@ figure leaves the takeaway out and prints it as `card-N takeaway: ...`. It needs
 
 Prints the page's path and a line such as `Page written: 9 slides (4 key), 2 figures.`, then how many cards were
 made when --png is given. `ERROR line N: ...` lines and a last line that starts with `FIX` (exit 1) when it wrote
-no page.
+no page. It writes over a page of its own and over no other file.
 """
 import argparse
 import html
@@ -187,6 +187,10 @@ def main(argv=None) -> int:
         print(f"FIX: {render.plural(len(deck.errors), 'problem')}. No page was written.")
         return 1
     target = a.out or a.slides.with_suffix(".html")
+    why = render.in_the_way(target)
+    if why:
+        print(f"ERROR {why}\nFIX: 1 problem. No page was written.")
+        return 1
     target.write_text(page)
     for line, what in deck.warnings:
         print(f"WARN line {line}: {what}")
